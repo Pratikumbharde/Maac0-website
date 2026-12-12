@@ -133,7 +133,7 @@ export function spaRouter() {
     return cache.html;
   };
   if (!fs.existsSync(indexFile)) {
-    if (env.isProd) console.warn(`⚠  Client build not found at ${indexFile}. Run \`npm run build\`.`);
+    if (env.isProd && !env.isServerless) console.warn(`⚠  Client build not found at ${indexFile}. Run \`npm run build\`.`);
     return r;
   }
 

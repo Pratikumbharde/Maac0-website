@@ -8,7 +8,8 @@ const env = {
   isProd: process.env.NODE_ENV === 'production',
   isTest: process.env.NODE_ENV === 'test',
   port: Number(process.env.PORT || 5000),
-  mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/onewebsite',
+  // MONGODB_URI is accepted too (the name Vercel's MongoDB Atlas integration uses).
+  mongoUri: process.env.MONGO_URI || process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/onewebsite',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   publicSiteUrl: (process.env.PUBLIC_SITE_URL || process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, ''),
   allowedOrigins: list(process.env.ALLOWED_ORIGINS || process.env.CLIENT_URL || 'http://localhost:5173'),

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import connectDB from '../config/db.js';
 import * as M from '../models/index.js';
-import { storeImage } from '../lib/storage.js';
+import sharp from 'sharp';
 import { ensureBaseline } from './bootstrap.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -31,14 +31,23 @@ async function run() {
   }
 
   // ---------- media ----------
-  const buf = await fs.readFile(path.join(here, 'assets', 'maa0-crm-dashboard.webp'));
-  const stored = await storeImage({ buffer: buf, originalname: 'maa0-crm-dashboard.webp' });
-  const dashboard = await M.Media.create({
-    ...stored,
-    originalName: 'maa0-crm-dashboard.webp',
-    alt: 'MAA0 CRM dashboard with KPI cards, sales activity chart, task health and recent leads (demo data)',
-    folder: 'products',
-  });
+  // The sample screenshot ships with the client build (client/public/images), so seeded content
+  // works on any host — local, VPS or Vercel — without depending on where uploads are stored.
+  const SHOT_URL = '/images/maa0-crm-dashboard.webp';
+  const meta = await sharp(await fs.readFile(path.join(here, 'assets', 'maa0-crm-dashboard.webp'))).metadata();
+  const dashboard =
+    (await M.Media.findOne({ url: SHOT_URL })) ||
+    (await M.Media.create({
+      kind: 'image',
+      url: SHOT_URL,
+      filename: 'maa0-crm-dashboard.webp',
+      originalName: 'maa0-crm-dashboard.webp',
+      mimeType: 'image/webp',
+      width: meta.width,
+      height: meta.height,
+      alt: 'MAA0 CRM dashboard with KPI cards, sales activity chart, task health and recent leads (demo data)',
+      folder: 'products',
+    }));
   const shot = dashboard.url;
 
   // ---------- categories ----------
