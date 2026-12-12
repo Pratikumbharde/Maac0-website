@@ -91,7 +91,42 @@ npm run dev                         # API on :5000, website on http://localhost:
 | `npm run build` | Production build of the client into `client/dist` |
 | `npm start` | Production server: API + built client + sitemap/robots + SEO meta injection |
 
-## Deployment
+## Deploying to Vercel
+
+The repo is ready for Vercel (`vercel.json` + `api/index.js`). Vercel's CDN serves the React build. The whole Express app runs as one serverless function, covering the API, `sitemap.xml`, `robots.txt` and the HTML pages with SEO meta injected.
+
+Vercel functions have no persistent disk and no local MongoDB, so production needs two hosted services:
+
+1. **MongoDB Atlas.** Create a free cluster and a database user. Under *Network Access*, allow `0.0.0.0/0` (Vercel has no fixed IPs). Copy the `mongodb+srv://…` URI.
+2. **Vercel Blob** for media uploads. In the Vercel project, go to *Storage → Create → Blob* and connect it to the project. This adds `BLOB_READ_WRITE_TOKEN`, and uploads then go to Blob automatically instead of `server/uploads`.
+
+Steps:
+1. In Vercel, *Add New → Project → Import* `Pratikumbharde/Maac0-website`. Leave Framework Preset as **Other** and the root directory as the repo root. Build settings come from `vercel.json`.
+2. Add these **Environment Variables** (Production):
+
+   | Variable | Value |
+   |---|---|
+   | `NODE_ENV` | `production` |
+   | `MONGO_URI` | your Atlas URI |
+   | `PUBLIC_SITE_URL` | `https://<your-project>.vercel.app` (or your custom domain) |
+   | `ALLOWED_ORIGINS` | same as `PUBLIC_SITE_URL` |
+   | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | first Super Admin (remove the password after first login) |
+   | `SMTP_HOST` `SMTP_PORT` `SMTP_SECURE` `SMTP_USER` `SMTP_PASS` `SMTP_FROM` | your SMTP settings (Gmail: `smtp.gmail.com`, `587`, `false`, app password) |
+   | `LEAD_NOTIFY_TO` | who receives enquiry emails |
+   | `MAX_UPLOAD_MB` | `4` (Vercel limits request bodies to 4.5 MB) |
+   | `BLOB_READ_WRITE_TOKEN` | added automatically when you connect the Blob store |
+
+3. Deploy. The first request creates the roles and the Super Admin.
+4. Load sample content into Atlas once from your machine. It uses your Blob token so the seed images go to Blob:
+   ```bash
+   cd server
+   MONGO_URI="mongodb+srv://..." BLOB_READ_WRITE_TOKEN="vercel_blob_rw_..." npm run seed
+   ```
+5. Add your custom domain in Vercel and update `PUBLIC_SITE_URL` and `ALLOWED_ORIGINS` to match.
+
+Notes: rate limits are counted per function instance on serverless. For strict global limits, add a shared store such as Upstash Redis. Lead notification emails are sent before the response returns on Vercel, so they aren't cut off when the function freezes.
+
+## Self-hosted deployment (VPS / Docker / Render)
 
 Express serves the API and the built React app from one origin, so cookies, CSRF checks and SEO meta injection all work without extra configuration.
 
