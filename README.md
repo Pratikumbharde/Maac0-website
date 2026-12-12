@@ -40,6 +40,8 @@ onewebsite/
     └── uploads/             # uploaded media (git-ignored)
 ```
 
+> **Not technical?** Read the [team guide](docs/USER-GUIDE.md): how to use the admin, with a full example.
+
 ## Website builder
 
 Everything visitors see is built from **sections** and edited visually in the admin panel:
