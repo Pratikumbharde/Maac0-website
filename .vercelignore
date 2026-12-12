@@ -5,3 +5,4 @@ server/uploads-test
 server/.env
 client/dist
 .git
+.env.vercel
