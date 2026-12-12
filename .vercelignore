@@ -1,0 +1,7 @@
+node_modules
+**/node_modules
+server/uploads
+server/uploads-test
+server/.env
+client/dist
+.git

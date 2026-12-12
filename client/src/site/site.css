@@ -1,0 +1,37 @@
+/* Public-site specific styles that depend on the .dark class (Tailwind's dark: variant follows the OS). */
+.dark .site-logo { filter: brightness(0) invert(1); }
+.dark .site-header { background: #1d2822; border-color: #435147; }
+.dark .site-mega { background: #1d2822; border-color: #435147; }
+.light-band { color: #202522; }
+.light-band p, .light-band .text-muted { color: #405448; }
+.light-band .overline { color: #30533e; }
+
+.faq-item { transition: box-shadow 0.25s, border-color 0.25s, background 0.25s; }
+.faq-item[open] { border-color: #a4dc37; box-shadow: 0 0 0 2px #b8f34b80, 0 0 22px #b8f34b60; background: #faffef; }
+.dark .faq-item[open] { background: #293e26; border-color: #b8f34b; }
+.faq-item summary { list-style: none; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after { content: '+'; font-size: 22px; font-weight: 400; line-height: 1; }
+.faq-item[open] summary::after { content: '−'; }
+
+.ipad-frame { position: relative; padding: clamp(9px, 1.15vw, 17px); border: 2px solid #77817c; border-radius: clamp(17px, 2vw, 30px); background: #151918; box-shadow: 0 24px 50px #142d292b, 0 4px 9px #0003, inset 0 0 0 2px #353d39; overflow: hidden; }
+.ipad-frame img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; object-position: top; border-radius: clamp(6px, 0.8vw, 12px); background: #e5eae3; }
+.phone-frame { position: relative; padding: 8px; border: 2px solid #77817c; border-radius: 28px; background: #151918; box-shadow: 0 18px 40px #142d292b; }
+.phone-frame img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 19; object-fit: cover; object-position: top; border-radius: 20px; background: #e5eae3; }
+
+.marquee-track { animation: marquee 36s linear infinite; }
+.marquee-track:hover, .marquee-track:focus-within, .marquee.paused .marquee-track { animation-play-state: paused; }
+
+.deep-band { background: radial-gradient(ellipse at 75% 25%, #214c3a, transparent 55%), #101d18; color: #fff; }
+.deep-band p { color: #c5d7cb; }
+.deep-band .overline { color: #c8f575; }
+
+.hotspot { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #d7f969; border: 3px solid #17251c; box-shadow: 0 0 0 0 #d7f969b0; animation: hotspot 1.6s ease-out infinite; pointer-events: none; }
+@keyframes hotspot { 70% { box-shadow: 0 0 0 16px #d7f96900; } 100% { box-shadow: 0 0 0 0 #d7f96900; } }
+
+.sr-only-input { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; overflow: hidden; }
+
+dialog.site-dialog::backdrop { background: #20252266; backdrop-filter: blur(3px); }
+
+/* Grid/flex children must be allowed to shrink below their intrinsic width (large screenshots, long words). */
+.grid > * { min-width: 0; }

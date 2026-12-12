@@ -1,0 +1,326 @@
+import { z } from 'zod';
+import mongoose from 'mongoose';
+import { MATURITY, SECTION_TYPES } from '../models/catalog.js';
+import { RESOURCE_TYPES } from '../models/content.js';
+import { LEAD_TYPES, LEAD_STATUSES } from '../models/ops.js';
+
+// ---------- primitives ----------
+const str = (max = 500) => z.string().trim().max(max);
+const text = (max = 20000) => z.string().max(max);
+/** Relative paths or http(s) URLs only — never javascript:, data: etc. */
+export const url = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine((v) => v === '' || /^(https?:\/\/|\/(?!\/)|#|mailto:|tel:)/i.test(v), 'Must be a relative path or http(s) URL');
+const id = z.string().refine((v) => mongoose.isValidObjectId(v), 'Invalid id');
+const optId = z.union([id, z.literal(''), z.null()]).transform((v) => (v ? v : null));
+const ids = z.array(id).max(200);
+const slug = z.string().trim().toLowerCase().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and hyphens');
+const status = z.enum(['draft', 'published', 'archived']);
+const link = z.object({ label: str(80).optional().default(''), url: url.optional().default('') });
+const seo = z
+  .object({
+    title: str(120).optional(),
+    description: str(320).optional(),
+    ogImage: url.optional(),
+    canonical: url.optional(),
+    noindex: z.boolean().optional(),
+  })
+  .partial();
+const titled = z.object({ title: str(160), description: text(2000).optional().default('') });
+const shot = z.object({ image: url, alt: str(300).optional().default(''), caption: str(300).optional().default('') });
+
+// ---------- content models ----------
+export const categorySchema = z.object({
+  name: str(120).min(1),
+  slug: slug.optional(),
+  description: text(2000).optional(),
+  icon: str(16).optional(),
+  order: z.number().int().optional(),
+  seo: seo.optional(),
+});
+
+export const productSchema = z.object({
+  name: str(120).min(1),
+  slug: slug.optional(),
+  status: status.optional(),
+  tagline: str(300).optional(),
+  description: text().optional(),
+  logo: url.optional(),
+  coverImage: url.optional(),
+  category: optId.optional(),
+  tags: z.array(str(40)).max(30).optional(),
+  industries: ids.optional(),
+  integrations: ids.optional(),
+  relatedProducts: ids.optional(),
+  maturity: z.enum(MATURITY).optional(),
+  featured: z.boolean().optional(),
+  websiteUrl: url.optional(),
+  demoUrl: url.optional(),
+  cta: z.object({ primary: link.optional(), secondary: link.optional() }).optional(),
+  order: z.number().int().optional(),
+  seo: seo.optional(),
+});
+
+const demoStep = z.object({
+  title: str(160),
+  description: text(2000).optional().default(''),
+  image: url.optional().default(''),
+  mobileImage: url.optional().default(''),
+  hotspot: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).optional(),
+});
+export const demoSchema = z.object({
+  title: str(160).min(1),
+  slug: slug.optional(),
+  status: status.optional(),
+  product: optId.optional(),
+  type: z.enum(['video', 'walkthrough', 'sandbox']).optional(),
+  summary: text(1000).optional(),
+  videoUrl: url.optional(),
+  poster: url.optional(),
+  transcript: text().optional(),
+  sandboxUrl: url.refine((v) => v === '' || /^https:\/\//.test(v) || /^http:\/\/localhost/.test(v), 'Sandbox must use https').optional(),
+  steps: z.array(demoStep).max(50).optional(),
+  duration: str(30).optional(),
+  featured: z.boolean().optional(),
+  order: z.number().int().optional(),
+  seo: seo.optional(),
+});
+
+export const solutionSchema = z.object({
+  name: str(120).min(1),
+  slug: slug.optional(),
+  status: status.optional(),
+  icon: str(16).optional(),
+  summary: text(1000).optional(),
+  intro: text(5000).optional(),
+  challenges: z.array(titled).max(20).optional(),
+  useCases: z.array(titled).max(20).optional(),
+  features: z.array(titled).max(30).optional(),
+  products: ids.optional(),
+  screenshots: z.array(shot).max(30).optional(),
+  order: z.number().int().optional(),
+  seo: seo.optional(),
+});
+
+export const integrationSchema = z.object({
+  name: str(120).min(1),
+  slug: slug.optional(),
+  status: status.optional(),
+  logo: url.optional(),
+  summary: text(1000).optional(),
+  description: text().optional(),
+  category: str(80).optional(),
+  kind: z.enum(['native', 'partner', 'api', 'planned']).optional(),
+  availability: z.enum(['available', 'beta', 'planned']).optional(),
+  dataFlow: str(300).optional(),
+  products: ids.optional(),
+  docsUrl: url.optional(),
+  order: z.number().int().optional(),
+  seo: seo.optional(),
+});
+
+export const pricingPlanSchema = z.object({
+  product: optId.optional(),
+  name: str(80).min(1),
+  price: str(40).optional(),
+  period: str(40).optional(),
+  description: text(1000).optional(),
+  features: z.array(str(200)).max(40).optional(),
+  highlighted: z.boolean().optional(),
+  cta: link.optional(),
+  status: status.optional(),
+  order: z.number().int().optional(),
+});
+
+export const testimonialSchema = z.object({
+  quote: text(2000).min(1),
+  author: str(120).min(1),
+  role: str(120).optional(),
+  company: str(120).optional(),
+  avatar: url.optional(),
+  product: optId.optional(),
+  approved: z.boolean().optional(),
+  order: z.number().int().optional(),
+});
+
+export const caseStudySchema = z.object({
+  title: str(200).min(1),
+  slug: slug.optional(),
+  status: status.optional(),
+  customer: str(160).optional(),
+  industry: optId.optional(),
+  products: ids.optional(),
+  summary: text(2000).optional(),
+  challenge: text().optional(),
+  solution: text().optional(),
+  results: text().optional(),
+  coverImage: url.optional(),
+  verified: z.boolean().optional(),
+  order: z.number().int().optional(),
+  seo: seo.optional(),
+});
+
+export const pageSchema = z.object({
+  title: str(200).min(1),
+  slug: slug.optional(),
+  status: status.optional(),
+  summary: text(1000).optional(),
+  body: text(100000).optional(),
+  order: z.number().int().optional(),
+  seo: seo.optional(),
+});
+
+export const blogPostSchema = z.object({
+  title: str(200).min(1),
+  slug: slug.optional(),
+  status: status.optional(),
+  type: z.enum(RESOURCE_TYPES).optional(),
+  excerpt: text(1000).optional(),
+  body: text(200000).optional(),
+  coverImage: url.optional(),
+  author: str(120).optional(),
+  tags: z.array(str(40)).max(30).optional(),
+  products: ids.optional(),
+  externalUrl: url.optional(),
+  order: z.number().int().optional(),
+  seo: seo.optional(),
+});
+
+const navChild = z.object({ label: str(80), url, description: str(200).optional().default('') });
+export const navigationSchema = z.object({
+  header: z
+    .array(
+      z.object({
+        label: str(80),
+        url: url.optional().default(''),
+        mega: z.enum(['none', 'products', 'solutions']).optional().default('none'),
+        children: z.array(navChild).max(30).optional().default([]),
+      }),
+    )
+    .max(12),
+  headerCta: link.optional(),
+  footer: z.array(z.object({ title: str(80), links: z.array(z.object({ label: str(80), url })).max(30) })).max(8),
+});
+
+export const settingsSchema = z
+  .object({
+    siteName: str(80),
+    tagline: str(200),
+    companyName: str(160),
+    logo: url,
+    favicon: url,
+    contact: z
+      .object({ email: str(160), salesEmail: str(160), supportEmail: str(160), phone: str(60), address: str(400) })
+      .partial(),
+    social: z.array(z.object({ label: str(60), url })).max(12),
+    announcement: z.object({ enabled: z.boolean(), text: str(200), url }).partial(),
+    home: z.record(z.string(), z.any()),
+    seo: z.object({ defaultTitle: str(120), titleTemplate: str(120), defaultDescription: str(320), ogImage: url }).partial(),
+    leadNotifyEmails: z.array(z.string().trim().email()).max(10),
+    privacyNotice: text(2000),
+  })
+  .partial();
+
+export const mediaUpdateSchema = z.object({ alt: str(300).optional(), folder: str(60).optional() });
+export const mediaVideoSchema = z.object({
+  url: url.refine((v) => /^https?:\/\//.test(v), 'Video URL must be absolute'),
+  alt: str(300).optional(),
+  folder: str(60).optional(),
+});
+
+// ---------- users & roles ----------
+const password = z.string().min(10, 'At least 10 characters').max(200);
+export const userCreateSchema = z.object({
+  name: str(120).min(1),
+  email: z.string().trim().toLowerCase().email(),
+  password,
+  role: id,
+  active: z.boolean().optional(),
+});
+export const userUpdateSchema = userCreateSchema.partial().extend({ password: password.optional().or(z.literal('')) });
+export const roleSchema = z.object({
+  key: z.string().trim().toLowerCase().regex(/^[a-z0-9_]+$/).max(40),
+  name: str(80).min(1),
+  description: str(300).optional(),
+  permissions: z.array(z.string().max(60)).max(200),
+});
+export const loginSchema = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1).max(200) });
+export const changePasswordSchema = z.object({ currentPassword: z.string().min(1), newPassword: password });
+
+// ---------- leads ----------
+export const leadPublicSchema = z.object({
+  name: str(120).min(2, 'Please enter your name'),
+  email: z.string().trim().toLowerCase().email('Please enter a valid work email').max(200),
+  phone: z
+    .string()
+    .trim()
+    .max(30)
+    .regex(/^[+()\d\s-]*$/, 'Invalid phone number')
+    .optional()
+    .default(''),
+  company: str(160).optional().default(''),
+  designation: str(120).optional().default(''),
+  product: optId.optional(),
+  enquiryType: z.enum(LEAD_TYPES).optional().default('general'),
+  message: text(5000).optional().default(''),
+  consent: z.literal(true, { message: 'Please accept the privacy notice' }),
+  sourcePage: str(300).optional(),
+  utm: z.object({ source: str(100), medium: str(100), campaign: str(100) }).partial().optional(),
+  website: z.string().max(0, 'Spam detected').optional(), // honeypot — must stay empty
+});
+export const leadUpdateSchema = z.object({
+  status: z.enum(LEAD_STATUSES).optional(),
+  assignedTo: optId.optional(),
+});
+export const leadNoteSchema = z.object({ body: text(5000).min(1) });
+
+// ---------- sections ----------
+const cta = link.optional();
+const items = (shape, max = 40) => z.array(z.object(shape)).max(max).optional().default([]);
+export const sectionDataSchemas = {
+  hero: z.object({ eyebrow: str(120).optional(), heading: str(200).optional(), subheading: text(1000).optional(), image: url.optional(), imageAlt: str(300).optional(), primaryCta: cta, secondaryCta: cta }),
+  richText: z.object({ heading: str(200).optional(), body: text(50000).optional() }),
+  textImage: z.object({ eyebrow: str(120).optional(), heading: str(200).optional(), body: text(5000).optional(), image: url.optional(), imageAlt: str(300).optional(), imagePosition: z.enum(['left', 'right']).optional(), bullets: z.array(str(200)).max(20).optional(), cta }),
+  featuresGrid: z.object({ heading: str(200).optional(), intro: text(1000).optional(), items: items({ icon: str(16).optional(), title: str(160), description: text(1000).optional() }) }),
+  gallery: z.object({ heading: str(200).optional(), intro: text(1000).optional(), items: items({ image: url, alt: str(300).optional(), caption: str(300).optional(), device: z.enum(['desktop', 'mobile']).optional() }, 60) }),
+  video: z.object({ heading: str(200).optional(), intro: text(1000).optional(), videoUrl: url.optional(), poster: url.optional(), caption: str(300).optional(), transcript: text(20000).optional() }),
+  interactiveDemo: z.object({ heading: str(200).optional(), intro: text(1000).optional(), demo: optId.optional() }),
+  stats: z.object({ heading: str(200).optional(), items: items({ value: str(30), label: str(120), source: str(200).optional() }, 8) }),
+  benefits: z.object({ heading: str(200).optional(), intro: text(1000).optional(), items: items({ title: str(160), description: text(1000).optional() }) }),
+  workflow: z.object({ heading: str(200).optional(), intro: text(1000).optional(), steps: items({ title: str(160), description: text(1000).optional() }, 20) }),
+  specs: z.object({ heading: str(200).optional(), intro: text(1000).optional(), items: items({ label: str(120), value: text(1000) }, 60) }),
+  integrations: z.object({ heading: str(200).optional(), intro: text(1000).optional() }),
+  pricing: z.object({ heading: str(200).optional(), intro: text(1000).optional() }),
+  testimonials: z.object({ heading: str(200).optional() }),
+  faq: z.object({ heading: str(200).optional(), items: items({ question: str(300), answer: text(5000) }, 50) }),
+  cta: z.object({ heading: str(200).optional(), body: text(1000).optional(), primaryCta: cta, secondaryCta: cta }),
+};
+
+export const sectionSchema = z
+  .object({
+    ownerType: z.enum(['Product', 'Page', 'Solution']),
+    owner: id,
+    type: z.enum(SECTION_TYPES),
+    name: str(120).optional(),
+    enabled: z.boolean().optional(),
+    order: z.number().int().optional(),
+    data: z.record(z.string(), z.any()).optional().default({}),
+  })
+  .transform((v, ctx) => {
+    const r = sectionDataSchemas[v.type].safeParse(v.data);
+    if (!r.success) {
+      r.error.issues.forEach((i) => ctx.addIssue({ ...i, path: ['data', ...i.path] }));
+      return z.NEVER;
+    }
+    return { ...v, data: r.data };
+  });
+
+export const sectionUpdateSchema = z.object({
+  name: str(120).optional(),
+  enabled: z.boolean().optional(),
+  data: z.record(z.string(), z.any()).optional(),
+});
+
+export const reorderSchema = z.object({ ids: z.array(id).max(200) });

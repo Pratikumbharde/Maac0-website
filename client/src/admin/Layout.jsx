@@ -1,0 +1,250 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router';
+import { api } from '@/lib/api';
+import { Button, LoadingBlock, cx } from '@/components/ui';
+import { FormFields } from './fields';
+import { Modal } from './ui';
+import { useAuth, useToast } from './providers';
+
+export const NAV = [
+  { group: 'Overview', items: [{ to: 'dashboard', label: 'Dashboard', icon: '⌂', perm: 'dashboard:read' }] },
+  {
+    group: 'Catalog',
+    items: [
+      { to: 'products', label: 'Products', icon: '▦', perm: 'products:read' },
+      { to: 'categories', label: 'Categories', icon: '◇', perm: 'categories:read' },
+      { to: 'product-sections', label: 'Section builder', icon: '☰', perm: 'sections:read' },
+      { to: 'demos', label: 'Demos', icon: '▶', perm: 'demos:read' },
+      { to: 'pricing', label: 'Pricing', icon: '₹', perm: 'pricing:read' },
+      { to: 'integrations', label: 'Integrations', icon: '⇄', perm: 'integrations:read' },
+    ],
+  },
+  {
+    group: 'Content',
+    items: [
+      { to: 'solutions', label: 'Solutions', icon: '◎', perm: 'solutions:read' },
+      { to: 'testimonials', label: 'Testimonials', icon: '❝', perm: 'testimonials:read' },
+      { to: 'case-studies', label: 'Case studies', icon: '▤', perm: 'caseStudies:read' },
+      { to: 'blog', label: 'Resources & blog', icon: '✎', perm: 'blog:read' },
+      { to: 'pages', label: 'Pages', icon: '▢', perm: 'pages:read' },
+      { to: 'media', label: 'Media library', icon: '▣', perm: 'media:read' },
+    ],
+  },
+  {
+    group: 'Growth',
+    items: [
+      { to: 'leads', label: 'Leads', icon: '♙', perm: 'leads:read' },
+      { to: 'seo', label: 'SEO', icon: '⌕', perm: 'seo:read' },
+    ],
+  },
+  {
+    group: 'System',
+    items: [
+      { to: 'navigation', label: 'Navigation', icon: '☷', perm: 'navigation:read' },
+      { to: 'users', label: 'Users & roles', icon: '⚇', perm: 'users:read' },
+      { to: 'settings', label: 'Settings', icon: '⚙', perm: 'settings:read' },
+      { to: 'audit', label: 'Audit log', icon: '⧗', perm: 'audit:read' },
+    ],
+  },
+];
+
+/** First route the user is allowed to see (used for /admin index). */
+export function firstAllowed(can) {
+  for (const g of NAV) for (const i of g.items) if (can(i.perm)) return i.to;
+  return 'dashboard';
+}
+
+function toggleTheme() {
+  const dark = document.documentElement.classList.toggle('dark');
+  try {
+    localStorage.setItem('theme', dark ? 'dark' : 'light');
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function Logo({ className }) {
+  return <img src="/logo.svg" alt="MAA0" className={cx('h-auto w-[92px] dark:invert', className)} />;
+}
+
+export default function AdminLayout() {
+  const { user, loading, can, logout, role } = useAuth();
+  const location = useLocation();
+  const [drawer, setDrawer] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => setDrawer(false), [location.pathname]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e) => !menuRef.current?.contains(e.target) && setMenu(false);
+    const esc = (e) => e.key === 'Escape' && setMenu(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [menu]);
+
+  if (loading) return <LoadingBlock className="min-h-screen" label="Checking your session…" />;
+  if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname + location.search }} />;
+
+  const sidebar = (
+    <nav aria-label="Admin" className="flex h-full flex-col gap-1 overflow-y-auto p-3">
+      <div className="mb-3 flex items-center justify-between rounded-2xl border border-white bg-white/80 px-3 py-3 dark:border-line dark:bg-surface">
+        <Link to="/admin/dashboard" aria-label="Admin home">
+          <Logo />
+          <span className="mt-0.5 block text-[10px] text-muted">Content management</span>
+        </Link>
+        <button className="grid h-9 w-9 place-items-center rounded-full hover:bg-sage lg:hidden" aria-label="Close menu" onClick={() => setDrawer(false)}>
+          ×
+        </button>
+      </div>
+      {NAV.map((g) => {
+        const items = g.items.filter((i) => can(i.perm));
+        if (!items.length) return null;
+        return (
+          <div key={g.group} className="mb-2">
+            <p className="overline px-3 pt-2 pb-1">{g.group}</p>
+            <ul className="grid gap-0.5">
+              {items.map((i) => (
+                <li key={i.to}>
+                  <NavLink
+                    to={`/admin/${i.to}`}
+                    className={({ isActive }) =>
+                      cx('flex items-center gap-3 rounded-full px-3 py-2 text-sm transition-colors', isActive ? 'bg-[#202522] text-white dark:bg-lime dark:text-on-lime' : 'hover:bg-sage')
+                    }
+                  >
+                    <span aria-hidden="true" className="w-5 text-center opacity-80">
+                      {i.icon}
+                    </span>
+                    {i.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </nav>
+  );
+
+  return (
+    <div className="min-h-screen lg:grid lg:grid-cols-[264px_1fr]">
+      <a href="#admin-main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-lime focus:px-4 focus:py-2">
+        Skip to content
+      </a>
+      <aside className="sticky top-0 hidden h-screen border-r border-white/70 bg-white/40 backdrop-blur lg:block dark:border-line dark:bg-[#16231c]/80">{sidebar}</aside>
+      {drawer && (
+        <div className="fixed inset-0 z-[80] bg-[#20252266] lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setDrawer(false)}>
+          <aside className="h-full w-[280px] max-w-[85vw] bg-[#f1f4ef] shadow-2xl dark:bg-[#16231c]">{sidebar}</aside>
+        </div>
+      )}
+      <div className="min-w-0">
+        <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-white/70 bg-white/80 px-4 py-2.5 backdrop-blur sm:px-6 dark:border-line dark:bg-[#1b2821]/90">
+          <button className="btn btn-secondary btn-sm lg:hidden" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>
+            ☰
+          </button>
+          <span className="lg:hidden">
+            <Logo className="w-[70px]" />
+          </span>
+          <div className="ml-auto flex items-center gap-2">
+            <a href="/" target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
+              View site ↗
+            </a>
+            <button className="grid h-9 w-9 place-items-center rounded-full border border-line bg-surface" aria-label="Toggle dark mode" onClick={toggleTheme}>
+              ☾
+            </button>
+            <div className="relative" ref={menuRef}>
+              <button className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1 text-sm" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-lime text-xs font-bold text-on-lime">
+                  {user.name
+                    ?.split(' ')
+                    .map((s) => s[0])
+                    .slice(0, 2)
+                    .join('')
+                    .toUpperCase()}
+                </span>
+                <span className="hidden max-w-[140px] truncate sm:inline">{user.name}</span>
+              </button>
+              {menu && (
+                <div role="menu" className="absolute right-0 mt-2 w-64 rounded-2xl border border-line bg-surface p-2 shadow-xl">
+                  <div className="border-b border-line px-3 pt-1 pb-2">
+                    <p className="truncate text-sm font-semibold">{user.name}</p>
+                    <p className="truncate text-xs text-muted">{user.email}</p>
+                    <p className="mt-1 text-xs">
+                      Role: <strong>{user.role?.name || role || '—'}</strong>
+                    </p>
+                  </div>
+                  <button
+                    role="menuitem"
+                    className="mt-1 w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-sage"
+                    onClick={() => {
+                      setMenu(false);
+                      setPwOpen(true);
+                    }}
+                  >
+                    Change password
+                  </button>
+                  <button role="menuitem" className="w-full rounded-xl px-3 py-2 text-left text-sm text-[#b42318] hover:bg-sage" onClick={logout}>
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+        <main id="admin-main" className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 sm:py-8">
+          <Outlet />
+        </main>
+      </div>
+      {pwOpen && <ChangePassword onClose={() => setPwOpen(false)} />}
+    </div>
+  );
+}
+
+const PW_FIELDS = [
+  { name: 'currentPassword', label: 'Current password', type: 'password', full: true, autoComplete: 'current-password' },
+  { name: 'newPassword', label: 'New password', type: 'password', full: true, hint: 'At least 10 characters.' },
+  { name: 'confirm', label: 'Confirm new password', type: 'password', full: true },
+];
+
+function ChangePassword({ onClose }) {
+  const toast = useToast();
+  const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirm: '' });
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (form.newPassword.length < 10) return setErrors({ newPassword: 'At least 10 characters' });
+    if (form.newPassword !== form.confirm) return setErrors({ confirm: 'Passwords do not match' });
+    setSaving(true);
+    setErrors({});
+    try {
+      await api.post('/auth/change-password', { currentPassword: form.currentPassword, newPassword: form.newPassword });
+      toast.success('Password changed');
+      onClose();
+    } catch (err) {
+      setErrors(Object.keys(err.fieldErrors || {}).length ? err.fieldErrors : { currentPassword: err.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Modal title="Change password" onClose={onClose} size="sm">
+      <form onSubmit={submit} className="grid gap-4">
+        <FormFields fields={PW_FIELDS} value={form} onChange={setForm} errors={errors} />
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={saving}>
+            Update password
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

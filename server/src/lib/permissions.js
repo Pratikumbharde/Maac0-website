@@ -1,0 +1,55 @@
+/** Every admin resource gets a :read and :write permission. Super admins hold '*'. */
+export const RESOURCES = {
+  dashboard: 'Dashboard',
+  products: 'Products',
+  categories: 'Categories',
+  sections: 'Product & page sections',
+  demos: 'Demos',
+  media: 'Media library',
+  solutions: 'Solutions',
+  integrations: 'Integrations',
+  pricing: 'Pricing',
+  testimonials: 'Testimonials',
+  caseStudies: 'Case studies',
+  blog: 'Resources & blog',
+  pages: 'Pages',
+  leads: 'Leads',
+  seo: 'SEO',
+  navigation: 'Navigation',
+  settings: 'Settings',
+  users: 'Users & roles',
+  audit: 'Audit logs',
+};
+
+export const ALL_PERMISSIONS = Object.keys(RESOURCES).flatMap((r) => [`${r}:read`, `${r}:write`]);
+
+const CONTENT = ['products', 'categories', 'sections', 'demos', 'media', 'solutions', 'integrations', 'pricing', 'testimonials', 'caseStudies', 'blog', 'pages', 'seo', 'navigation'];
+const rw = (rs) => rs.flatMap((r) => [`${r}:read`, `${r}:write`]);
+
+export const DEFAULT_ROLES = [
+  { key: 'super_admin', name: 'Super Admin', description: 'Full access including users, roles and permissions.', permissions: ['*'], system: true },
+  {
+    key: 'admin',
+    name: 'Admin',
+    description: 'Manages all content, leads and settings. Cannot manage users or roles.',
+    permissions: [...rw([...CONTENT, 'leads', 'settings']), 'dashboard:read', 'users:read', 'audit:read'],
+    system: true,
+  },
+  {
+    key: 'content_manager',
+    name: 'Content Manager',
+    description: 'Creates and edits products, pages, media and other public content.',
+    permissions: [...rw(CONTENT), 'dashboard:read', 'settings:read'],
+    system: true,
+  },
+  {
+    key: 'sales_manager',
+    name: 'Sales Manager',
+    description: 'Works with leads and enquiries. Read-only access to the product catalog.',
+    permissions: ['dashboard:read', ...rw(['leads']), 'products:read', 'categories:read', 'demos:read', 'pricing:read'],
+    system: true,
+  },
+];
+
+export const hasPermission = (perms = [], needed) =>
+  perms.includes('*') || perms.includes(needed) || (needed.endsWith(':read') && perms.includes(needed.replace(':read', ':write')));
