@@ -126,7 +126,7 @@ The browser calls `/api` on the same domain, so cookies and CSRF checks work as 
 Vercel functions have no persistent disk and no local MongoDB, so production needs two hosted services:
 
 1. **MongoDB Atlas.** Create a free cluster and a database user. Under *Network Access*, allow `0.0.0.0/0` (Vercel has no fixed IPs). Copy the `mongodb+srv://…` URI.
-2. **Vercel Blob** for media uploads. In the Vercel project, go to *Storage → Create → Blob* and connect it to the project. This adds `BLOB_READ_WRITE_TOKEN`, and uploads then go to Blob automatically instead of `server/uploads`.
+2. **Vercel Blob** for media uploads. In the Vercel project, go to *Storage → Create → Blob* and connect it to the project. This adds `BLOB_STORE_ID` (newer stores, authenticated with Vercel OIDC) or `BLOB_READ_WRITE_TOKEN` (older stores); either one makes uploads go to Blob automatically instead of `server/uploads`.
 
 Steps:
 1. In Vercel, *Add New → Project → Import* `Pratikumbharde/Maac0-website`. Keep the root directory as the repo root; Vercel reads both services from `vercel.json`. To run everything locally the Vercel way, use `vercel dev`.
@@ -142,7 +142,7 @@ Steps:
    | `SMTP_HOST` `SMTP_PORT` `SMTP_SECURE` `SMTP_USER` `SMTP_PASS` `SMTP_FROM` | your SMTP settings (Gmail: `smtp.gmail.com`, `587`, `false`, app password) |
    | `LEAD_NOTIFY_TO` | who receives enquiry emails |
    | `MAX_UPLOAD_MB` | `4` (Vercel limits request bodies to 4.5 MB) |
-   | `BLOB_READ_WRITE_TOKEN` | added automatically when you connect the Blob store |
+   | `BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN` | added automatically when you connect the Blob store (choose **Public** access) |
 
 3. Deploy. The first request creates the roles and the Super Admin.
 4. Load sample content into Atlas once from your machine (the sample screenshot ships with the client build, so no Blob token is needed):

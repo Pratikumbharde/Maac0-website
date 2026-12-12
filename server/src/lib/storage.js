@@ -24,7 +24,8 @@ const localDriver = {
   },
 };
 
-/** Vercel Blob driver — used automatically when BLOB_READ_WRITE_TOKEN is set (Vercel's disk is read-only). */
+/** Vercel Blob driver — used automatically when a Blob store is connected: BLOB_READ_WRITE_TOKEN (classic) or
+ *  BLOB_STORE_ID (newer stores; the SDK authenticates with Vercel OIDC). Vercel's disk is read-only. */
 const blobDriver = {
   async put(key, buffer) {
     const { put } = await import('@vercel/blob');
@@ -43,7 +44,8 @@ const blobDriver = {
   },
 };
 
-export const storage = process.env.BLOB_READ_WRITE_TOKEN ? blobDriver : localDriver;
+export const usesBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+export const storage = usesBlob ? blobDriver : localDriver;
 
 const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'avif', 'svg']);
 const WIDTHS = [480, 960, 1600];
