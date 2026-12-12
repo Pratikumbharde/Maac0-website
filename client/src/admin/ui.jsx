@@ -100,12 +100,15 @@ const STATUS_STYLES = {
   approved: 'bg-[#e5f4c0] text-[#263b20]',
   pending: 'bg-[#f3ecd6] text-[#5a4716]',
 };
+/** Plain-language names for stored status values (the values themselves never change). */
+const STATUS_LABELS = { published: 'Live on the website', draft: 'Hidden (draft)', archived: 'Archived (hidden)', pending: 'Waiting for approval', qualified: 'Interested', won: 'Became a customer', lost: 'Not interested' };
 export function StatusBadge({ status, label }) {
   if (!status) return null;
+  const text = label || STATUS_LABELS[status];
   return (
-    <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize', STATUS_STYLES[status] || 'bg-sage text-ink')}>
+    <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-semibold', !text && 'capitalize', STATUS_STYLES[status] || 'bg-sage text-ink')}>
       <span aria-hidden="true">●</span>
-      {label || String(status).replace(/_/g, ' ')}
+      {text || String(status).replace(/_/g, ' ')}
     </span>
   );
 }
@@ -158,11 +161,11 @@ export function Tabs({ tabs, active, onChange }) {
 }
 
 export function Pagination({ page, pages, total, onChange }) {
-  if (!pages || pages <= 1) return total != null ? <p className="mt-3 text-xs text-muted">{total} total</p> : null;
+  if (!pages || pages <= 1) return total != null ? <p className="mt-3 text-xs text-muted">{total} in total</p> : null;
   return (
-    <nav className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm" aria-label="Pagination">
+    <nav className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm" aria-label="More pages">
       <span className="text-muted">
-        Page {page} of {pages} · {total} total
+        Page {page} of {pages} · {total} in total
       </span>
       <div className="flex gap-2">
         <button className="btn btn-secondary btn-sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>

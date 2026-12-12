@@ -6,11 +6,11 @@
 
 /** Home page sections, in display order. `key` identifies the component; everything else is editable. */
 export const HOME_SECTIONS = [
-  { key: 'hero', label: 'Hero', enabled: true },
+  { key: 'hero', label: 'Big banner at the top', enabled: true },
   { key: 'marquee', label: 'Product marquee', enabled: true, overline: 'Your connected ecosystem' },
   { key: 'featured', label: 'Featured products', enabled: true, overline: 'Featured products', title: 'Find the right software for every business need.', subtitle: '', ctaLabel: 'View all products →', ctaUrl: '/products' },
   { key: 'categories', label: 'Product categories', enabled: true, overline: 'Product categories', title: 'Browse by business need.', subtitle: '' },
-  { key: 'ecosystem', label: 'Ecosystem band (dark)', enabled: true, overline: 'Ecosystem overview', ctaLabel: 'Explore all products', ctaUrl: '/products' },
+  { key: 'ecosystem', label: 'Dark band about all products', enabled: true, overline: 'Ecosystem overview', ctaLabel: 'Explore all products', ctaUrl: '/products' },
   { key: 'showcase', label: 'Flagship product showcase', enabled: true, overline: 'Flagship product', title: 'See the product in action.', subtitle: '' },
   { key: 'solutions', label: 'Industry solutions', enabled: true, overline: 'Industry solutions', title: 'Built around the way your industry works.', subtitle: '', ctaLabel: 'All solutions →', ctaUrl: '/solutions' },
   { key: 'demos', label: 'Product demos', enabled: true, overline: 'Product demos', title: 'See how it works before you talk to us.', subtitle: '', ctaLabel: 'Demo center →', ctaUrl: '/demos' },
@@ -19,7 +19,7 @@ export const HOME_SECTIONS = [
   { key: 'caseStudies', label: 'Case studies (verified only)', enabled: true, overline: 'Case studies', title: 'Verified customer stories.', subtitle: '', ctaLabel: 'All case studies →', ctaUrl: '/case-studies' },
   { key: 'advantages', label: 'Company advantages', enabled: true, overline: 'Why {siteName}', title: 'Built to be trusted, easy to adopt.', subtitle: '' },
   { key: 'resources', label: 'Latest resources', enabled: true, overline: 'Resources', title: 'Learn, explore and grow.', subtitle: '', ctaLabel: 'All resources →', ctaUrl: '/resources' },
-  { key: 'finalCta', label: 'Final call to action', enabled: true },
+  { key: 'finalCta', label: 'Closing invitation to get in touch', enabled: true },
 ];
 
 /** Header (overline, title, intro) of each listing page. */
@@ -64,6 +64,11 @@ export const LABELS = {
   formSuccessTitle: 'Thank you — we’ve received your enquiry.',
   formSuccessBody: 'Our team will get back to you shortly.',
   footerCopyright: '© {year} {company}. All rights reserved.',
+  headerProductsTitle: 'Product ecosystem',
+  headerProductsEmpty: 'Products will appear here once published.',
+  headerSolutionsTitle: 'Industry solutions',
+  headerSolutionsEmpty: 'Industry solutions will appear here once published.',
+  headerAllSolutions: 'All solutions',
 };
 
 /**
@@ -109,13 +114,51 @@ export const THEME = {
 };
 const G = (group, label, help = '') => ({ group, label, help });
 export const THEME_FIELDS = {
-  ink: G('Text', 'Body text'), heading: G('Text', 'Headings'), muted: G('Text', 'Secondary text'), overline: G('Text', 'Small labels (eyebrows)'), link: G('Text', 'Links'),
-  pageBg1: G('Page background', 'Gradient start'), pageBg2: G('Page background', 'Gradient middle'), pageBg3: G('Page background', 'Gradient end'), glow1: G('Page background', 'Glow (left)'), glow2: G('Page background', 'Glow (right)'),
-  surface: G('Cards & panels', 'Surface (menus, dialogs)'), panel: G('Cards & panels', 'Card background'), cardBorder: G('Cards & panels', 'Card border'), line: G('Cards & panels', 'Dividers & borders'), sage: G('Cards & panels', 'Hover / subtle fill'),
-  lime: G('Brand', 'Accent (primary buttons, highlights)'), limeStrong: G('Brand', 'Accent hover / strong'), onLime: G('Brand', 'Text on accent'), mint: G('Brand', 'Secondary brand colour'), mintSoft: G('Brand', 'Secondary (soft)'), onMint: G('Brand', 'Text on secondary'), moss: G('Brand', 'Accent text (highlight line)'),
-  btnDarkBg: G('Buttons & forms', 'Dark button background'), btnDarkText: G('Buttons & forms', 'Dark button text'), btnSecondaryBg: G('Buttons & forms', 'Outline button background'), btnSecondaryText: G('Buttons & forms', 'Outline button text'), inputBg: G('Buttons & forms', 'Form field background'), inputBorder: G('Buttons & forms', 'Form field border'), focus: G('Buttons & forms', 'Focus ring'),
-  headerBg: G('Header & footer', 'Header background'), headerText: G('Header & footer', 'Header text'), announceBg: G('Header & footer', 'Announcement bar'), announceText: G('Header & footer', 'Announcement text'), footerBg: G('Header & footer', 'Footer background'), footerText: G('Header & footer', 'Footer text'), teal: G('Header & footer', 'Footer bottom bar'), deep: G('Header & footer', 'Dark sections background'), deepText: G('Header & footer', 'Dark sections text'), forest: G('Header & footer', 'Deep green (accents)'),
-  success: G('Status', 'Success'), warning: G('Status', 'Warning'), danger: G('Status', 'Error / danger'), badgeLiveBg: G('Status', '“Live” badge'), badgeBetaBg: G('Status', '“Beta” badge'), badgeSoonBg: G('Status', '“Coming soon” badge'),
+  ink: G('Text', 'Normal text', 'The colour of most text on the website.'),
+  heading: G('Text', 'Headings', 'The colour of page and section headings.'),
+  muted: G('Text', 'Lighter text', 'Used for less important text, like short descriptions.'),
+  overline: G('Text', 'Small labels above headings', 'The small capital-letter words shown above many headings.'),
+  link: G('Text', 'Links', 'The colour of clickable text links.'),
+  pageBg1: G('Page background', 'Background colour 1 (top)', 'The page background fades from colour 1 to colour 3.'),
+  pageBg2: G('Page background', 'Background colour 2 (middle)'),
+  pageBg3: G('Page background', 'Background colour 3 (bottom)'),
+  glow1: G('Page background', 'Soft glow on the left', 'A soft patch of colour behind the top of the page.'),
+  glow2: G('Page background', 'Soft glow on the right'),
+  surface: G('Cards & panels', 'Pop-up menus and boxes', 'Background of drop-down menus and pop-up boxes.'),
+  panel: G('Cards & panels', 'Card background', 'Background of the boxes (cards) that hold products, articles and more.'),
+  cardBorder: G('Cards & panels', 'Card edge'),
+  line: G('Cards & panels', 'Lines and edges', 'Thin lines that separate parts of the page.'),
+  sage: G('Cards & panels', 'Light fill when pointed at', 'The light colour that appears when the mouse is over a menu item.'),
+  lime: G('Brand', 'Highlight colour (main buttons)', 'Your strongest brand colour. Used for main buttons and highlights.'),
+  limeStrong: G('Brand', 'Highlight colour when pointed at', 'A slightly stronger version, shown when the mouse is over a main button.'),
+  onLime: G('Brand', 'Text on the highlight colour', 'Must be easy to read on the highlight colour.'),
+  mint: G('Brand', 'Second brand colour'),
+  mintSoft: G('Brand', 'Second brand colour (light)'),
+  onMint: G('Brand', 'Text on the second brand colour'),
+  moss: G('Brand', 'Coloured text', 'Used for the coloured line in big headings and some small text.'),
+  btnDarkBg: G('Buttons & forms', 'Dark button colour'),
+  btnDarkText: G('Buttons & forms', 'Dark button text'),
+  btnSecondaryBg: G('Buttons & forms', 'Outline button colour', 'Buttons with a thin edge, used for less important actions.'),
+  btnSecondaryText: G('Buttons & forms', 'Outline button text'),
+  inputBg: G('Buttons & forms', 'Form box background', 'The boxes where visitors type, for example in the enquiry form.'),
+  inputBorder: G('Buttons & forms', 'Form box edge'),
+  focus: G('Buttons & forms', 'Keyboard focus ring', 'The outline shown around a button or box when someone uses the keyboard.'),
+  headerBg: G('Header & footer', 'Top menu background'),
+  headerText: G('Header & footer', 'Top menu text'),
+  announceBg: G('Header & footer', 'Message bar background', 'The thin message bar above the top menu.'),
+  announceText: G('Header & footer', 'Message bar text'),
+  footerBg: G('Header & footer', 'Footer background', 'The area at the bottom of every page.'),
+  footerText: G('Header & footer', 'Footer text'),
+  teal: G('Header & footer', 'Footer bottom strip', 'The thin strip at the very bottom with the copyright line.'),
+  deep: G('Header & footer', 'Dark sections background', 'Background of the dark bands used on some pages.'),
+  deepText: G('Header & footer', 'Dark sections text'),
+  forest: G('Header & footer', 'Deep green (small details)'),
+  success: G('Status', 'Success messages', 'For example “Thank you, we received your enquiry”.'),
+  warning: G('Status', 'Warnings'),
+  danger: G('Status', 'Errors', 'For example when a form box is filled in wrongly.'),
+  badgeLiveBg: G('Status', '“Live” tag'),
+  badgeBetaBg: G('Status', '“Beta” tag', 'Beta means the product works but is still being tested.'),
+  badgeSoonBg: G('Status', '“Coming soon” tag'),
 };
 export const COLOR_KEYS = Object.keys(LIGHT);
 

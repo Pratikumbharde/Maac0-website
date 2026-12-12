@@ -24,17 +24,17 @@ const OWNER_META = {
 };
 const PAGE_FIELDS = ['title', 'path', 'navLabel', 'summary', 'image', 'seo'];
 const DEVICES = [
-  { key: 'desktop', label: 'Desktop', width: null, icon: '🖥' },
+  { key: 'desktop', label: 'Computer', width: null, icon: '🖥' },
   { key: 'tablet', label: 'Tablet', width: 820, icon: '▭' },
-  { key: 'mobile', label: 'Mobile', width: 390, icon: '▯' },
+  { key: 'mobile', label: 'Phone', width: 390, icon: '▯' },
 ];
 const SAVE_TEXT = {
   live: 'Published',
   pending: 'Unsaved changes…',
   saving: 'Saving…',
-  draft: 'Draft saved, not published',
+  draft: 'Saved as a draft — not live yet',
   error: 'Couldn’t save',
-  readonly: 'Read-only',
+  readonly: 'View only — you can’t make changes',
 };
 /** Which sibling key holds the alt text for an image at a given place. */
 const ALT_KEY = { image: 'alt', hero: 'imageAlt', textImage: 'imageAlt', banner: 'imageAlt', 'gallery.items': 'alt', 'logos.items': 'alt', 'cards.items': 'imageAlt' };
@@ -58,6 +58,21 @@ function setAt(obj, path, value) {
   const base = Array.isArray(obj) ? [...obj] : obj == null && /^\d+$/.test(String(h)) ? [] : { ...(obj || {}) };
   base[h] = setAt(base[h], rest, value);
   return base;
+}
+/** Style options the preview may change directly (mb-edit with path ['style', key]) and their valid values. */
+const STYLE_EDITABLE = { imageSize: (v) => Number.isInteger(v) && v >= 25 && v <= 100 };
+/** Plain label for an error key from the server ("style.imageSize", "items.0.title") using the section's form fields. */
+function fieldLabel(meta, key) {
+  const fields = meta?.fields || [];
+  const exact = fields.find((f) => f.name === key);
+  if (exact?.label) return exact.label;
+  const [head, idx, ...rest] = key.split('.');
+  const list = fields.find((f) => f.name === head);
+  if (list && /^\d+$/.test(idx || '')) {
+    const sub = (list.itemFields || []).find((f) => f.name === rest.join('.'))?.label || rest.join(' ');
+    return `${list.label || head}, item ${Number(idx) + 1}${sub ? ` – ${sub}` : ''}`;
+  }
+  return list?.label || key.replace(/^style\./, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\./g, ' › ').toLowerCase();
 }
 const isTyping = (el) => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
@@ -192,9 +207,9 @@ function Editor({ ownerType, id, meta, canWrite }) {
     (extra = {}) => {
       const w = workRef.current;
       if (!readyRef.current || !w) return;
-      post({ type: 'mb-draft', ownerType, owner: ownerRef.current, sections: w.sections.map(strip), fields: ownerType === 'Page' ? w.fields : {}, ...extra });
+      post({ type: 'mb-draft', ownerType, owner: ownerRef.current, sections: w.sections.map(strip), fields: ownerType === 'Page' ? w.fields : {}, readOnly: !canWrite, ...extra });
     },
-    [post, ownerType],
+    [post, ownerType, canWrite],
   );
 
   useEffect(() => {
@@ -302,10 +317,22 @@ function Editor({ ownerType, id, meta, canWrite }) {
     },
     'mb-add': (d) => canWrite && setGallery({ at: d.at }),
     'mb-edit': (d) => {
-      if (!canWrite || !Array.isArray(d.path)) return;
+      if (!canWrite || !Array.isArray(d.path) || !d.path.length) return;
+      // Look options (e.g. the picture size handle) change data.style: numbers stay numbers, no re-render of the section needed.
+      const isStyle = d.path[0] === 'style';
+      if (isStyle && !(d.path.length === 2 && STYLE_EDITABLE[d.path[1]]?.(d.value))) return;
       if (!d.done) skipEcho.current = true;
-      else remountNext.current = d.i;
-      updateSection(d.i, (s) => ({ ...s, data: setAt(s.data, d.path, String(d.value ?? '')) }), { coalesce: `edit:${d.i}:${d.path.join('.')}` });
+      else if (!isStyle) remountNext.current = d.i;
+      const value = isStyle ? d.value : String(d.value ?? '');
+      updateSection(d.i, (s) => ({ ...s, data: setAt(s.data, d.path, value) }), { coalesce: `edit:${d.i}:${d.path.join('.')}` });
+    },
+    'mb-move': (d) => {
+      const n = workRef.current?.sections.length || 0;
+      const ok = (x) => Number.isInteger(x) && x >= 0 && x < n;
+      if (!canWrite || !ok(d.from) || !ok(d.to) || d.from === d.to) return;
+      reorder(d.from, d.to);
+      setTimeout(() => post({ type: 'mb-select', i: d.to }), 300);
+      toast.success(`Section moved to place ${d.to + 1}`);
     },
     'mb-image': (d) => canWrite && Array.isArray(d.path) && setPicking({ i: d.i, path: d.path }),
   };
@@ -586,13 +613,13 @@ function Editor({ ownerType, id, meta, canWrite }) {
           </p>
         </div>
 
-        <div className="mx-auto flex items-center gap-0.5 rounded-full border border-line bg-surface p-0.5" role="group" aria-label="Preview size">
+        <div className="mx-auto flex items-center gap-0.5 rounded-full border border-line bg-surface p-0.5" role="group" aria-label="Screen size">
           {DEVICES.map((d) => (
             <button
               key={d.key}
               type="button"
               aria-pressed={device === d.key}
-              title={`${d.label}${d.width ? ` (${d.width}px)` : ''}`}
+              title={`See how the page looks on a ${d.label.toLowerCase()} screen`}
               onClick={() => setDevice(d.key)}
               className={cx('rounded-full px-2.5 py-1 text-xs font-medium', device === d.key ? 'bg-[#202522] text-white dark:bg-lime dark:text-on-lime' : 'hover:bg-sage')}
             >
@@ -689,20 +716,20 @@ function Editor({ ownerType, id, meta, canWrite }) {
                   {previewSlow ? (
                     <div className="max-w-sm">
                       <p className="font-semibold">The live preview isn’t available right now.</p>
-                      <p className="mt-1 text-sm text-muted">You can keep editing with the outline on the left and the section form — changes are saved as you go.</p>
+                      <p className="mt-1 text-sm text-muted">You can keep editing with the list of sections on the left — your changes are saved as you go.</p>
                       <div className="mt-3 flex justify-center gap-2">
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setFrameKey((k) => k + 1)}>
                           Reload preview
                         </button>
                         {!outline && (
                           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOutline(true)}>
-                            Show outline
+                            Show section list
                           </button>
                         )}
                       </div>
                     </div>
                   ) : (
-                    <LoadingBlock label="Preview loading…" />
+                    <LoadingBlock label="Loading the page…" />
                   )}
                 </div>
               )}
@@ -756,17 +783,17 @@ function Outline({ open, setOpen, sections, sel, errors, canWrite, onSelect, onT
   if (!open) {
     return (
       <div className="flex flex-col items-center border-r border-line bg-white/70 py-2 dark:bg-[#16231c]">
-        <IconButton label="Show outline" onClick={() => setOpen(true)}>
+        <IconButton label="Show the list of sections" onClick={() => setOpen(true)}>
           ☰
         </IconButton>
       </div>
     );
   }
   return (
-    <aside className="flex w-[260px] shrink-0 flex-col border-r border-line bg-white/80 dark:bg-[#16231c]" aria-label="Outline">
+    <aside className="flex w-[260px] shrink-0 flex-col border-r border-line bg-white/80 dark:bg-[#16231c]" aria-label="Sections on this page">
       <div className="flex items-center justify-between border-b border-line px-3 py-2">
-        <h2 className="text-sm font-semibold">Outline</h2>
-        <IconButton label="Hide outline" onClick={() => setOpen(false)}>
+        <h2 className="text-sm font-semibold">Sections on this page</h2>
+        <IconButton label="Hide the list of sections" onClick={() => setOpen(false)}>
           «
         </IconButton>
       </div>
@@ -805,7 +832,7 @@ function Outline({ open, setOpen, sections, sel, errors, canWrite, onSelect, onT
             )}
           >
             {canWrite && (
-              <span className="cursor-grab px-0.5 text-muted select-none" aria-hidden="true" title="Drag to reorder">
+              <span className="cursor-grab px-0.5 text-muted select-none" aria-hidden="true" title="Drag to move this section">
                 ⋮⋮
               </span>
             )}
@@ -814,7 +841,7 @@ function Outline({ open, setOpen, sections, sel, errors, canWrite, onSelect, onT
               <span className="block truncate font-medium">
                 {i + 1}. {sectionTitle(s)}
                 {errors[i] && (
-                  <span className="ml-1 text-[#b42318]" title="Has errors">
+                  <span className="ml-1 text-[#b42318]" title="Needs fixing before you can publish">
                     ●
                   </span>
                 )}
@@ -857,7 +884,7 @@ function SectionDrawer({ index, section, total, errors, canWrite, onClose, onCha
   }, [errors]);
   const errList = Object.entries(errors);
   return (
-    <aside ref={ref} className="flex w-[420px] max-w-[92vw] shrink-0 flex-col border-l border-line bg-[#f7faf5] shadow-xl dark:bg-[#1e2a23]" aria-label="Section settings">
+    <aside ref={ref} className="flex w-[420px] max-w-[92vw] shrink-0 flex-col border-l border-line bg-[#f7faf5] shadow-xl dark:bg-[#1e2a23]" aria-label="Section details">
       <div className="flex items-center gap-2 border-b border-line px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="overline">
@@ -871,7 +898,7 @@ function SectionDrawer({ index, section, total, errors, canWrite, onClose, onCha
         <IconButton label="Move section down" disabled={!canWrite || index === total - 1} onClick={() => onMove(1)}>
           ↓
         </IconButton>
-        <IconButton label="Close section settings" onClick={onClose}>
+        <IconButton label="Close section details" onClick={onClose}>
           ×
         </IconButton>
       </div>
@@ -882,7 +909,7 @@ function SectionDrawer({ index, section, total, errors, canWrite, onClose, onCha
             <ul className="mt-1 list-disc pl-5">
               {errList.map(([k, m]) => (
                 <li key={k}>
-                  {k !== '_' && <code className="mr-1">{k}</code>}
+                  {k !== '_' && <strong className="mr-1">{fieldLabel(meta, k)}:</strong>}
                   {m}
                 </li>
               ))}
@@ -892,7 +919,7 @@ function SectionDrawer({ index, section, total, errors, canWrite, onClose, onCha
         {meta?.note && <p className="mb-4 rounded-xl bg-sage p-3 text-sm">{meta.note}</p>}
         <div className="mb-4 grid gap-3">
           <label className="label">
-            <span>Section name (only shown in the editor)</span>
+            <span>Name for this section (only you see it)</span>
             <input className="input" value={section.name || ''} placeholder={meta?.label} disabled={!canWrite} onChange={(e) => onChange((s) => ({ ...s, name: e.target.value }), 'name')} />
           </label>
           <Switch checked={section.enabled} onChange={onToggle} disabled={!canWrite} label="Visible to visitors" description={section.enabled ? 'Shown on the page.' : 'Hidden — kept here so you can show it again.'} />
@@ -989,12 +1016,12 @@ function PageSettings({ owner, fields, errors, canWrite, onClose, onApply }) {
         ),
     },
     { name: 'navLabel', label: 'Menu label', type: 'text', max: 80, hint: 'Shorter name used in menus and breadcrumbs. Optional.' },
-    { name: 'summary', label: 'Summary', type: 'textarea', rows: 2, max: 1000, hint: 'Shown on cards that link to this page.' },
-    { name: 'image', label: 'Card image', type: 'image' },
-    { type: 'heading', label: 'Search engines' },
-    { name: 'seo.title', label: 'SEO title', type: 'text', recommended: 60, max: 120, full: true, hint: 'Leave empty to use the page title.' },
-    { name: 'seo.description', label: 'SEO description', type: 'textarea', rows: 3, recommended: 160, max: 320 },
-    { name: 'seo.noindex', label: 'Hide from search engines (noindex)', type: 'toggle', full: true },
+    { name: 'summary', label: 'Short description', type: 'textarea', rows: 2, max: 1000, hint: 'Shown on cards that link to this page.' },
+    { name: 'image', label: 'Picture', type: 'image', hint: 'Shown on cards that link to this page.' },
+    { type: 'heading', label: 'Google and other search engines' },
+    { name: 'seo.title', label: 'Title in search results', type: 'text', recommended: 60, max: 120, full: true, hint: 'Leave empty to use the page title.' },
+    { name: 'seo.description', label: 'Description in search results', type: 'textarea', rows: 3, recommended: 160, max: 320, hint: 'One or two sentences about this page.' },
+    { name: 'seo.noindex', label: 'Hide this page from search engines', type: 'toggle', full: true },
   ];
 
   return (

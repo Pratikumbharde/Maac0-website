@@ -61,7 +61,7 @@ export function ToastProvider({ children }) {
   const api_ = useMemo(
     () => ({
       success: (m) => push('success', m),
-      error: (m) => push('error', typeof m === 'string' ? m : m?.message || 'Something went wrong'),
+      error: (m) => push('error', typeof m === 'string' ? m : m?.message || 'Something went wrong. Please try again.'),
       info: (m) => push('info', m),
     }),
     [push],
@@ -101,7 +101,7 @@ export function ConfirmProvider({ children }) {
   const confirm = useCallback(
     (opts) =>
       new Promise((resolve) => {
-        setReq({ title: 'Are you sure?', confirmLabel: 'Confirm', danger: false, ...(typeof opts === 'string' ? { message: opts } : opts), resolve });
+        setReq({ title: 'Are you sure?', confirmLabel: 'Yes, continue', danger: false, ...(typeof opts === 'string' ? { message: opts } : opts), resolve });
       }),
     [],
   );

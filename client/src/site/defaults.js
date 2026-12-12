@@ -35,6 +35,11 @@ export const LABELS = {
   formSuccessTitle: 'Thank you — we’ve received your enquiry.',
   formSuccessBody: 'Our team will get back to you shortly.',
   footerCopyright: '© {year} {company}. All rights reserved.',
+  headerProductsTitle: 'Product ecosystem',
+  headerProductsEmpty: 'Products will appear here once published.',
+  headerSolutionsTitle: 'Industry solutions',
+  headerSolutionsEmpty: 'Industry solutions will appear here once published.',
+  headerAllSolutions: 'All solutions',
 };
 
 /** Brand theme. Colours are CSS hex values; applied as CSS variables at runtime. */

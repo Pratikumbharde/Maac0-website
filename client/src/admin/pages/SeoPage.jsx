@@ -47,20 +47,20 @@ function SeoOverview() {
 
   return (
     <>
-      <Seo title="SEO" noindex />
+      <Seo title="Google & sharing" noindex />
       <PageHeader
-        title="SEO overview"
-        description="Every public product, category, solution, integration, demo, page and article with its search metadata. Fix issues in each item's SEO tab."
+        title="Google & sharing (SEO)"
+        description="How each page of your website shows up in Google. To fix something, click “Fix this” and open the “Google & sharing” tab."
         actions={
           <>
             <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
-              sitemap.xml ↗
+              List of pages for Google ↗
             </a>
             <a href="/robots.txt" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
-              robots.txt ↗
+              Rules for search engines ↗
             </a>
             <Link to="/admin/settings?tab=seo" className="btn btn-dark">
-              Default SEO settings
+              Standard Google settings
             </Link>
           </>
         }
@@ -73,22 +73,22 @@ function SeoOverview() {
         <>
           <div className="mb-4 grid gap-3 sm:grid-cols-3">
             <div className="card p-4">
-              <span className="text-xs text-muted">Indexed items</span>
+              <span className="text-xs text-muted">Pages Google can show</span>
               <p className="text-3xl font-medium tabular-nums">{items.length}</p>
             </div>
             <div className="card p-4">
-              <span className="text-xs text-muted">Items with issues</span>
+              <span className="text-xs text-muted">Pages that need attention</span>
               <p className="text-3xl font-medium tabular-nums text-[#b25e09]">{withIssues}</p>
             </div>
             <div className="card p-4">
-              <span className="text-xs text-muted">Fully optimized</span>
+              <span className="text-xs text-muted">Pages that look good</span>
               <p className="text-3xl font-medium tabular-nums text-moss">{items.length - withIssues}</p>
             </div>
           </div>
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <input className="input max-w-xs" type="search" placeholder="Search" aria-label="Search SEO items" value={q} onChange={(e) => setQ(e.target.value)} />
-            <select className="input w-auto" aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">All types</option>
+            <input className="input max-w-xs" type="search" placeholder="Search" aria-label="Search pages" value={q} onChange={(e) => setQ(e.target.value)} />
+            <select className="input w-auto" aria-label="Kind of page" value={type} onChange={(e) => setType(e.target.value)}>
+              <option value="">All kinds of pages</option>
               {types.map((t) => (
                 <option key={t} value={t}>
                   {t}
@@ -96,20 +96,20 @@ function SeoOverview() {
               ))}
             </select>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} /> Only show items with issues
+              <input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} /> Only show pages that need attention
             </label>
           </div>
           {shown.length === 0 ? (
-            <EmptyState title={onlyIssues ? 'No SEO issues found' : 'Nothing to show'}>{onlyIssues ? 'Every item has a title and description.' : ''}</EmptyState>
+            <EmptyState title={onlyIssues ? 'Nothing needs attention' : 'Nothing to show'}>{onlyIssues ? 'Every page has a title and description for Google.' : ''}</EmptyState>
           ) : (
             <TableCard>
               <thead>
                 <tr>
-                  <th>Item</th>
-                  <th>Type</th>
-                  <th>Meta title / description</th>
-                  <th>Issues</th>
-                  <th className="text-right">Action</th>
+                  <th>Page</th>
+                  <th>Kind</th>
+                  <th>Title and description shown in Google</th>
+                  <th>Needs attention</th>
+                  <th className="text-right">Fix</th>
                 </tr>
               </thead>
               <tbody>
@@ -132,7 +132,7 @@ function SeoOverview() {
                       </td>
                       <td className="capitalize">{i.type}</td>
                       <td className="max-w-sm">
-                        <span className="block truncate">{i.seo?.title || <em className="text-muted">Using name</em>}</span>
+                        <span className="block truncate">{i.seo?.title || <em className="text-muted">Uses the name</em>}</span>
                         <span className="block truncate text-xs text-muted">{i.seo?.description || '—'}</span>
                       </td>
                       <td>
@@ -143,13 +143,13 @@ function SeoOverview() {
                             ))}
                           </ul>
                         ) : (
-                          <span className="text-xs font-semibold text-moss">✓ OK</span>
+                          <span className="text-xs font-semibold text-moss">✓ Looks good</span>
                         )}
                       </td>
                       <td className="text-right">
                         {editor ? (
                           <Link to={`/admin/${editor}/${i._id}`} className="btn btn-secondary btn-sm">
-                            Edit SEO
+                            Fix this
                           </Link>
                         ) : (
                           '—'

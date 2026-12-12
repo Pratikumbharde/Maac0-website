@@ -37,6 +37,10 @@ const productSchema = new Schema(
       primary: { type: linkSchema, default: () => ({}) },
       secondary: { type: linkSchema, default: () => ({}) },
     },
+    // Product page look: ONLY the values that differ from the website theme (Settings → theme), e.g.
+    // { light: { lime: '#…' }, dark: {…}, fontFamily, headingFont, fontSize, headingWeight, radius, buttonRadius, shadow }.
+    // Unset = the page follows the website theme, including later changes to it. Written by PUT /admin/products/:id/theme.
+    theme: { type: Schema.Types.Mixed, default: undefined },
   },
   { timestamps: true },
 );

@@ -38,21 +38,23 @@ export const slugify = (s = '') =>
 export const labelOf = (o) => (o ? o.name || o.title || o.email || o.label || o.slug || '' : '');
 
 export const STATUS_OPTIONS = [
-  { value: 'draft', label: 'Draft' },
-  { value: 'published', label: 'Published' },
-  { value: 'archived', label: 'Archived' },
+  { value: 'draft', label: 'Hidden (draft)' },
+  { value: 'published', label: 'Live on the website' },
+  { value: 'archived', label: 'Archived (hidden)' },
 ];
 
 export const MATURITY_OPTIONS = [
   { value: 'live', label: 'Live' },
-  { value: 'beta', label: 'Beta' },
+  { value: 'beta', label: 'Beta (still being tested)' },
   { value: 'coming_soon', label: 'Coming soon' },
-  { value: 'internal', label: 'Internal (not listed)' },
+  { value: 'internal', label: 'Only for our team (not listed)' },
 ];
 
+/** Progress of an enquiry. Values are stored as-is; labels are what the team sees. */
+const LEAD_STATUS_LABELS = { new: 'New', contacted: 'Contacted', qualified: 'Interested', won: 'Became a customer', lost: 'Not interested', closed: 'Closed' };
 export const LEAD_STATUS_OPTIONS = ['new', 'contacted', 'qualified', 'won', 'lost', 'closed'].map((v) => ({
   value: v,
-  label: v[0].toUpperCase() + v.slice(1),
+  label: LEAD_STATUS_LABELS[v],
 }));
 
 export const formatBytes = (n = 0) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);

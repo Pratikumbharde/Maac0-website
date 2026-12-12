@@ -13,33 +13,33 @@ import { PAGES_LIST, pageTree } from '../builder/PagesAdmin';
 /* ---------- URL input with a "Choose page" dropdown ---------- */
 const PagesCtx = createContext([]);
 
-function PageUrlInput({ value, onChange, disabled, id, label = 'URL' }) {
+function PageUrlInput({ value, onChange, disabled, id, label = 'Link' }) {
   const pages = useContext(PagesCtx);
   const match = pages.find(({ page }) => page.path === value);
   return (
     <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-      <input id={id} className="input" inputMode="url" aria-label={label} placeholder="https://… or /path" value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
-      <select className="input sm:max-w-[220px]" aria-label={`Choose page for ${label}`} value={match ? match.page.path : ''} disabled={disabled || !pages.length} onChange={(e) => e.target.value && onChange(e.target.value)}>
-        <option value="">{pages.length ? 'Choose page…' : 'Loading pages…'}</option>
+      <input id={id} className="input" inputMode="url" aria-label={label} placeholder="Choose a page, or paste a web address" value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+      <select className="input sm:max-w-[220px]" aria-label={`Choose a page for ${label}`} value={match ? match.page.path : ''} disabled={disabled || !pages.length} onChange={(e) => e.target.value && onChange(e.target.value)}>
+        <option value="">{pages.length ? 'Choose a page…' : 'Loading pages…'}</option>
         {pages.map(({ page, depth }) => (
           <option key={page._id} value={page.path}>
             {'\u00a0\u00a0'.repeat(depth)}
             {page.title} — {page.path}
-            {page.status !== 'published' ? ' (hidden)' : ''}
+            {page.status !== 'published' ? ' (hidden, draft)' : ''}
           </option>
         ))}
       </select>
     </div>
   );
 }
-const urlField = (name = 'url', label = 'URL') => ({ name, label, type: 'custom', full: true, render: (p) => <PageUrlInput {...p} label={label} /> });
+const urlField = (name = 'url', label = 'Link to') => ({ name, label, type: 'custom', full: true, render: (p) => <PageUrlInput {...p} label={label} /> });
 
-function LinkWithPage({ value, onChange, disabled, label }) {
+function LinkWithPage({ value, onChange, disabled, label, placeholder = 'Button text' }) {
   const v = value || {};
   return (
     <div className="grid gap-2">
-      <input className="input" aria-label={`${label} label`} placeholder="Button label" value={v.label ?? ''} disabled={disabled} onChange={(e) => onChange({ ...v, label: e.target.value })} />
-      <PageUrlInput value={v.url} disabled={disabled} label={`${label} URL`} onChange={(url) => onChange({ ...v, url })} />
+      <input className="input" aria-label={`${label}: text`} placeholder={placeholder} value={v.label ?? ''} disabled={disabled} onChange={(e) => onChange({ ...v, label: e.target.value })} />
+      <PageUrlInput value={v.url} disabled={disabled} label={`${label}: link`} onChange={(url) => onChange({ ...v, url })} />
     </div>
   );
 }
@@ -47,55 +47,72 @@ function LinkWithPage({ value, onChange, disabled, label }) {
 const HEADER_FIELDS = [
   {
     name: 'header',
-    label: 'Header menu items',
+    label: 'Top menu',
     type: 'list',
-    itemName: 'menu item',
+    itemName: 'menu link',
     maxItems: 12,
-    hint: 'Use “Mega menu” to show product categories or industries automatically.',
-    itemLabel: (it) => `${it.label || 'Untitled'}${it.mega && it.mega !== 'none' ? ` · ${it.mega} mega menu` : ''}${it.children?.length ? ` · ${it.children.length} links` : ''}`,
+    hint: 'Choose a “Big drop-down menu” to list your products or industries automatically.',
+    itemLabel: (it) => `${it.label || 'Untitled'}${it.mega && it.mega !== 'none' ? ` · big drop-down of ${it.mega}` : ''}${it.children?.length ? ` · ${it.children.length} drop-down links` : ''}`,
     defaultItem: () => ({ label: '', url: '', mega: 'none', children: [] }),
     itemFields: [
-      { name: 'label', label: 'Label', type: 'text' },
+      { name: 'label', label: 'Text shown in the menu', type: 'text' },
       urlField(),
       {
         name: 'mega',
-        label: 'Mega menu',
+        label: 'Big drop-down menu',
         type: 'select',
         options: [
-          { value: 'none', label: 'None (simple link / dropdown)' },
-          { value: 'products', label: 'Products — categories & featured products' },
-          { value: 'solutions', label: 'Solutions — industries' },
+          { value: 'none', label: 'No (a simple link, or the drop-down links below)' },
+          { value: 'products', label: 'Yes, list all products by category' },
+          { value: 'solutions', label: 'Yes, list all industry solutions' },
         ],
       },
       {
         name: 'children',
-        label: 'Dropdown links',
+        label: 'Drop-down links', hint: 'Optional. Links that open under this menu item.',
         type: 'list',
         itemName: 'link',
         itemLabel: (it) => it.label,
         defaultItem: { label: '', url: '', description: '' },
         itemFields: [
-          { name: 'label', label: 'Label', type: 'text', full: true },
+          { name: 'label', label: 'Link text', type: 'text', full: true },
           urlField(),
-          { name: 'description', label: 'Short description', type: 'text', full: true },
+          { name: 'description', label: 'Short description (optional)', type: 'text', full: true },
         ],
       },
     ],
   },
-  { name: 'headerCta', label: 'Header call-to-action button', type: 'custom', full: true, render: (p) => <LinkWithPage {...p} label="Header call-to-action" /> },
+  {
+    name: 'headerCta',
+    label: 'Highlighted button in the top menu',
+    hint: 'The coloured button on the right of the top menu. Leave the text empty to show “Request a demo”.',
+    type: 'custom',
+    full: true,
+    render: (p) => <LinkWithPage {...p} label="Highlighted button" />,
+  },
+  { type: 'heading', label: '“Contact” button in the top menu' },
+  { name: 'headerContact.show', label: 'Show the “Contact” button', type: 'toggle', full: true, hint: 'The plain button just before the highlighted button.' },
+  {
+    name: 'headerContact',
+    label: 'Contact button text and link',
+    hint: 'Leave empty to show “Contact” and open the contact page.',
+    type: 'custom',
+    full: true,
+    render: (p) => <LinkWithPage {...p} label="Contact button" placeholder="Contact" />,
+  },
 ];
 
 const FOOTER_FIELDS = [
   {
     name: 'footer',
-    label: 'Footer columns',
+    label: 'Footer link columns',
     type: 'list',
     itemName: 'column',
     maxItems: 8,
-    itemLabel: (it) => `${it.title || 'Untitled'} · ${it.links?.length || 0} links`,
+    itemLabel: (it) => `${it.title || 'No heading'} · ${it.links?.length || 0} links`,
     defaultItem: () => ({ title: '', links: [] }),
     itemFields: [
-      { name: 'title', label: 'Column title', type: 'text', full: true },
+      { name: 'title', label: 'Column heading', type: 'text', full: true },
       {
         name: 'links',
         label: 'Links',
@@ -104,7 +121,7 @@ const FOOTER_FIELDS = [
         itemLabel: (it) => it.label,
         defaultItem: { label: '', url: '' },
         itemFields: [
-          { name: 'label', label: 'Label', type: 'text', full: true },
+          { name: 'label', label: 'Link text', type: 'text', full: true },
           urlField(),
         ],
       },
@@ -112,7 +129,12 @@ const FOOTER_FIELDS = [
   },
 ];
 
-const pickNav = (d = {}) => ({ header: d.header || [], headerCta: { label: d.headerCta?.label || '', url: d.headerCta?.url || '' }, footer: d.footer || [] });
+const pickNav = (d = {}) => ({
+  header: d.header || [],
+  headerCta: { label: d.headerCta?.label || '', url: d.headerCta?.url || '' },
+  headerContact: { show: d.headerContact?.show !== false, label: d.headerContact?.label || '', url: d.headerContact?.url || '' },
+  footer: d.footer || [],
+});
 
 export default function NavigationPage() {
   return (
@@ -151,7 +173,7 @@ function NavigationEditor() {
       const doc = await api.put('/admin/navigation', form);
       setForm(pickNav(doc));
       setSaved(pickNav(doc));
-      toast.success('Navigation saved');
+      toast.success('Menus saved. The website is updated.');
     } catch (e) {
       onAuthErr(e);
       setErrors(e.fieldErrors || {});
@@ -163,14 +185,14 @@ function NavigationEditor() {
 
   return (
     <>
-      <Seo title="Navigation" noindex />
+      <Seo title="Menus" noindex />
       <PageHeader
-        title="Navigation"
-        description="Header menu, mega menus and footer links."
+        title="Menus"
+        description="The top menu, its big drop-down menus, its buttons, and the footer links."
         actions={
           canWrite && (
             <Button loading={saving} disabled={!dirty} onClick={save}>
-              Save navigation
+              Save menus
             </Button>
           )
         }
@@ -186,21 +208,21 @@ function NavigationEditor() {
             <ul role="alert" className="rounded-2xl border border-[#f3c4bf] bg-[#fff4f2] p-4 text-sm text-[#7a1c12]">
               {Object.entries(errors).map(([k, m]) => (
                 <li key={k}>
-                  <code>{k}</code>: {m}
+                  {m}
                 </li>
               ))}
             </ul>
           )}
-          <Card title="Header">
+          <Card title="Top menu">
             <FormFields fields={HEADER_FIELDS} value={form} onChange={setForm} errors={errors} disabled={!canWrite} />
           </Card>
-          <Card title="Footer">
+          <Card title="Footer links" description="The columns of links at the bottom of every page.">
             <FormFields fields={FOOTER_FIELDS} value={form} onChange={setForm} errors={errors} disabled={!canWrite} />
           </Card>
           {canWrite && (
             <div className="flex justify-end">
               <Button loading={saving} disabled={!dirty} onClick={save}>
-                Save navigation
+                Save menus
               </Button>
             </div>
           )}

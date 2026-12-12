@@ -98,7 +98,7 @@ export default function SectionBuilder({ ownerType, owner, previewUrl }) {
     update(sec._id, { enabled: !sec.enabled });
     try {
       await api.put(`/admin/sections/${sec._id}`, { enabled: !sec.enabled });
-      toast.success(sec.enabled ? 'Section hidden' : 'Section enabled');
+      toast.success(sec.enabled ? 'Section hidden from visitors' : 'Section shown to visitors');
     } catch (e) {
       onAuthErr(e);
       update(sec._id, { enabled: sec.enabled });
@@ -121,7 +121,7 @@ export default function SectionBuilder({ ownerType, owner, previewUrl }) {
   };
 
   const remove = async (sec) => {
-    const ok = await confirm({ title: 'Delete section?', message: `“${sec.name || typeMeta[sec.type]?.label}” will be removed from this page.`, confirmLabel: 'Delete', danger: true });
+    const ok = await confirm({ title: 'Delete section?', message: `“${sec.name || typeMeta[sec.type]?.label}” will be removed from this page. This cannot be undone.`, confirmLabel: 'Delete', danger: true });
     if (!ok) return;
     try {
       await api.del(`/admin/sections/${sec._id}`);
@@ -134,7 +134,7 @@ export default function SectionBuilder({ ownerType, owner, previewUrl }) {
     }
   };
 
-  if (!owner) return <EmptyState title="Save first">Save this item before adding sections.</EmptyState>;
+  if (!owner) return <EmptyState title="Save first">Save this first. Then you can add sections to its page.</EmptyState>;
   if (list.error) return <AdminError error={list.error} onRetry={list.reload} />;
   if (!list.data) return <LoadingBlock />;
 
@@ -142,11 +142,11 @@ export default function SectionBuilder({ ownerType, owner, previewUrl }) {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted">
-          Sections render top to bottom on the public page. Drag cards (or use ↑ ↓) to reorder, toggle to hide a section without deleting it. Each section saves on its own.
+          Sections appear on the page in this order, from top to bottom. Drag ⠿ (or use ↑ ↓) to move a section. Switch a section off to hide it without deleting it. Each section has its own Save button.
         </p>
         <div className="flex flex-wrap gap-2">
           <Link to={`/admin/builder/${ownerType}/${owner}`} className="btn btn-primary">
-            Open visual editor
+            Open page editor
           </Link>
           {previewUrl && (
             <a href={previewUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
@@ -163,7 +163,7 @@ export default function SectionBuilder({ ownerType, owner, previewUrl }) {
 
       {sections.length === 0 ? (
         <EmptyState title="No sections yet" action={canWrite && <Button size="sm" onClick={() => setAdding(true)}>Add the first section</Button>}>
-          Build the page from reusable blocks: hero, features, screenshots, video, demo, FAQs and more.
+          Build the page from ready-made sections: top banner, feature cards, pictures, video, questions & answers and more.
         </EmptyState>
       ) : (
         <ol className="grid gap-3">
@@ -193,8 +193,8 @@ export default function SectionBuilder({ ownerType, owner, previewUrl }) {
             >
               <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 sm:flex-nowrap">
                 {canWrite && (
-                  <span className="cursor-grab px-1 text-muted select-none" aria-hidden="true" title="Drag to reorder">
-                    ⋮⋮
+                  <span className="cursor-grab px-1 text-base text-muted select-none" aria-hidden="true" title="Drag to move (or use the arrow buttons)">
+                    ⠿
                   </span>
                 )}
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-mint-soft text-on-mint" aria-hidden="true">
@@ -203,16 +203,16 @@ export default function SectionBuilder({ ownerType, owner, previewUrl }) {
                 <button type="button" className="min-w-0 flex-1 text-left" aria-expanded={!!expanded[sec._id]} onClick={() => setExpanded((x) => ({ ...x, [sec._id]: !x[sec._id] }))}>
                   <span className="block truncate font-semibold">
                     {idx + 1}. {sec.name || typeMeta[sec.type]?.label}
-                    {dirtyIds[sec._id] && <span className="ml-2 text-xs font-semibold text-[#b25e09]">● unsaved</span>}
+                    {dirtyIds[sec._id] && <span className="ml-2 text-xs font-semibold text-[#b25e09]">● not saved yet</span>}
                   </span>
                   <span className="block truncate text-xs text-muted">
                     {typeMeta[sec.type]?.label || sec.type}
                     {sec.data?.heading ? ` · ${sec.data.heading}` : ''}
-                    {!sec.enabled && ' · hidden'}
+                    {!sec.enabled && ' · hidden from visitors'}
                   </span>
                 </button>
                 <div className="flex items-center gap-0.5">
-                  <Switch checked={sec.enabled} onChange={() => toggle(sec)} label={sec.enabled ? "Visible" : "Hidden"} disabled={!canWrite} />
+                  <Switch checked={sec.enabled} onChange={() => toggle(sec)} label={sec.enabled ? 'Shown' : 'Hidden'} disabled={!canWrite} />
                   <IconButton label="Move up" disabled={!canWrite || idx === 0} onClick={() => move(idx, -1)}>↑</IconButton>
                   <IconButton label="Move down" disabled={!canWrite || idx === sections.length - 1} onClick={() => move(idx, 1)}>↓</IconButton>
                   {canWrite && (
@@ -221,7 +221,7 @@ export default function SectionBuilder({ ownerType, owner, previewUrl }) {
                       <IconButton label="Delete section" className="text-[#b42318]" onClick={() => remove(sec)}>🗑</IconButton>
                     </>
                   )}
-                  <IconButton label={expanded[sec._id] ? 'Collapse' : 'Expand'} onClick={() => setExpanded((x) => ({ ...x, [sec._id]: !x[sec._id] }))}>
+                  <IconButton label={expanded[sec._id] ? 'Close settings' : 'Edit this section'} onClick={() => setExpanded((x) => ({ ...x, [sec._id]: !x[sec._id] }))}>
                     {expanded[sec._id] ? '▴' : '▾'}
                   </IconButton>
                 </div>
@@ -263,6 +263,36 @@ export default function SectionBuilder({ ownerType, owner, previewUrl }) {
   );
 }
 
+/** Turn an error key such as "data.items.0.title" into "Questions › 1 › Title" using the form labels. */
+function friendlyPath(fields, key) {
+  if (key === 'name') return 'Section name';
+  const parts = key.replace(/^data\./, '').split('.');
+  const out = [];
+  let list = fields;
+  for (let i = 0; i < parts.length; i++) {
+    if (/^\d+$/.test(parts[i])) {
+      out.push(String(Number(parts[i]) + 1));
+      continue;
+    }
+    let found = null;
+    // Field names can contain dots (e.g. style.tone), so try the longest match first.
+    for (let j = parts.length; j > i && !found; j--) {
+      const f = (list || []).find((x) => x.name === parts.slice(i, j).join('.'));
+      if (f) {
+        found = f;
+        i = j - 1;
+      }
+    }
+    if (!found) {
+      out.push(parts.slice(i).join(' '));
+      break;
+    }
+    if (found.label) out.push(found.label);
+    list = found.itemFields;
+  }
+  return out.join(' › ') || 'Section';
+}
+
 function SectionEditor({ section, meta, canWrite, onDirty, onSaved }) {
   const toast = useToast();
   const onAuthErr = useAuthAware();
@@ -294,25 +324,28 @@ function SectionEditor({ section, meta, canWrite, onDirty, onSaved }) {
     }
   };
 
-  if (!meta) return <p className="border-t border-line p-4 text-sm text-muted">Unknown section type “{section.type}”.</p>;
+  if (!meta) return <p className="border-t border-line p-4 text-sm text-muted">This kind of section (“{section.type}”) is no longer available. You can delete it.</p>;
   return (
     <div className="border-t border-line bg-white/40 p-4 sm:p-5 dark:bg-transparent">
       {meta.note && <p className="mb-4 rounded-xl bg-sage p-3 text-sm">{meta.note}</p>}
       <div className="mb-4 max-w-md">
         <label className="label">
-          <span>Internal name (shown in the builder only)</span>
+          <span>Section name (only your team sees this)</span>
           <input className="input" value={form.name} disabled={!canWrite} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </label>
       </div>
       <FormFields fields={meta.fields} value={form.data} onChange={(data) => setForm({ ...form, data })} errors={errors} prefix="data." disabled={!canWrite} />
       {Object.keys(errors).length > 0 && (
-        <ul className="mt-3 list-disc pl-5 text-xs text-[#b42318]" role="alert">
-          {Object.entries(errors).map(([k, m]) => (
-            <li key={k}>
-              {k}: {m}
-            </li>
-          ))}
-        </ul>
+        <div className="mt-3 text-xs text-[#b42318]" role="alert">
+          <p className="font-semibold">Please check these fields:</p>
+          <ul className="list-disc pl-5">
+            {Object.entries(errors).map(([k, m]) => (
+              <li key={k}>
+                {friendlyPath(meta.fields, k)}: {m}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {canWrite && (
         <div className="mt-4 flex justify-end gap-2">

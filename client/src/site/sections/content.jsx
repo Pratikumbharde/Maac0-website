@@ -21,7 +21,7 @@ export function ImageSection({ data: d }) {
     <Section>
       {d.heading && <h2 className="sec-title mb-5 text-[clamp(26px,3vw,40px)] font-[500] tracking-[-0.04em]">{d.heading}</h2>}
       <figure className={cx('m-0', outer)}>
-        {d.link && d.image ? <SmartLink to={d.link} className="block">{img}</SmartLink> : img}
+        <div className="sec-media">{d.link && d.image ? <SmartLink to={d.link} className="block">{img}</SmartLink> : img}</div>
         {d.caption && <figcaption className="mt-2.5 text-center text-[12px] text-muted">{d.caption}</figcaption>}
       </figure>
     </Section>

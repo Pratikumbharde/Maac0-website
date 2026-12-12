@@ -8,12 +8,12 @@ export function validateFiles(files) {
   const ok = [];
   const errors = [];
   for (const f of files) {
-    if (!ACCEPTED_IMAGES.includes(f.type)) errors.push(`${f.name}: only JPG, PNG, WebP, GIF, AVIF or SVG images are allowed`);
-    else if (f.size > MAX_UPLOAD_MB * 1024 * 1024) errors.push(`${f.name}: larger than ${MAX_UPLOAD_MB} MB`);
+    if (!ACCEPTED_IMAGES.includes(f.type)) errors.push(`${f.name}: this type of file can’t be used. Please use a JPG, PNG, WebP, GIF, AVIF or SVG picture`);
+    else if (f.size > MAX_UPLOAD_MB * 1024 * 1024) errors.push(`${f.name}: too big (more than ${MAX_UPLOAD_MB} MB)`);
     else ok.push(f);
   }
   if (ok.length > 20) {
-    errors.push('You can upload up to 20 files at a time; extra files were skipped');
+    errors.push('You can upload up to 20 files at a time. The rest were left out.');
     ok.length = 20;
   }
   return { ok, errors };
@@ -39,9 +39,9 @@ export function uploadFiles(files, { folder = '', alt = '', onProgress } = {}) {
         /* non-JSON */
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data || { items: [] });
-      else reject(new ApiError(xhr.status, data?.message || 'Upload failed', data?.errors));
+      else reject(new ApiError(xhr.status, data?.message || 'The upload did not work. Please try again.', data?.errors));
     };
-    xhr.onerror = () => reject(new ApiError(0, 'Network error during upload'));
+    xhr.onerror = () => reject(new ApiError(0, 'The upload stopped because the internet connection dropped. Please try again.'));
     xhr.send(fd);
   });
 }

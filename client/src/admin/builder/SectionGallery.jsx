@@ -6,12 +6,12 @@ import { SECTION_TYPES } from '../sectionFields';
 import { Thumb } from './thumbs';
 
 export const GROUPS = [
-  { key: 'content', label: 'Content' },
-  { key: 'media', label: 'Images & media' },
-  { key: 'catalog', label: 'From your catalog' },
-  { key: 'module', label: 'Directories & forms' },
+  { key: 'content', label: 'Text & layout' },
+  { key: 'media', label: 'Pictures & video' },
+  { key: 'catalog', label: 'From your products' },
+  { key: 'module', label: 'Ready-made lists & forms' },
 ];
-// The enquiry form is a form, so it lives with the directories & forms.
+// The contact form is a form, so it lives with the ready-made lists & forms.
 const groupOf = (t) => (t.type === 'leadForm' ? 'module' : t.group || 'content');
 
 /** "Add a section" gallery. Calls onPick(type). */
@@ -33,13 +33,13 @@ export default function SectionGallery({ ownerType, onPick, onClose }) {
   return (
     <Modal title="Add a section" onClose={onClose} size="xl">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">Choose a kind of section. You can change all of its text and pictures afterwards.</p>
-        <input type="search" className="input max-w-xs" placeholder="Search sections…" aria-label="Search sections" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        <p className="text-sm text-muted">Pick the kind of section you want. You can change all of its text and pictures afterwards.</p>
+        <input type="search" className="input max-w-xs" placeholder="Search, e.g. picture or button" aria-label="Search sections" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
       </div>
       {!types.data && !types.error ? (
         <LoadingBlock />
       ) : list.length === 0 ? (
-        <p className="py-8 text-center text-muted">No sections match “{q}”.</p>
+        <p className="py-8 text-center text-muted">Nothing found for “{q}”. Try another word, such as text, picture or form.</p>
       ) : (
         GROUPS.map((g) => {
           const items = list.filter((t) => groupOf(t) === g.key);

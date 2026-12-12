@@ -104,7 +104,7 @@ export default function AdminApp() {
 function RequireUser({ children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <LoadingBlock className="min-h-screen" label="Checking your session…" />;
+  if (loading) return <LoadingBlock className="min-h-screen" label="Checking that you are signed in…" />;
   if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname + location.search }} />;
   return children;
 }
@@ -113,7 +113,7 @@ function NotFound() {
   return (
     <div className="card mx-auto mt-10 max-w-md p-8 text-center">
       <h1 className="text-xl font-semibold">Page not found</h1>
-      <p className="mt-1 text-muted">This admin page does not exist.</p>
+      <p className="mt-1 text-muted">This admin page does not exist. Use the menu on the left to find what you need.</p>
       <a href="/admin" className="btn btn-primary mt-4">
         Go to dashboard
       </a>

@@ -249,6 +249,70 @@
   .prose-cms blockquote { border-left: 3px solid var(--lime-strong); padding-left: 1em; margin: 0 0 1em; }
 }
 
+/* ---------- Section look options (data.style → classes set by Frame in site/sections/shared.jsx) ----------
+   Unset options add no class, so the default look is unchanged. `.sec-media` marks a section's main picture/media. */
+
+/* Button size: every button inside the section. */
+.sec-btn-small .btn { padding: 7px 13px; font-size: 13px; }
+.sec-btn-medium .btn { padding: 11px 20px; font-size: 14px; }
+.sec-btn-large .btn { padding: 14px 27px; font-size: 16.5px; }
+
+/* Picture size: width of the main picture inside its slot (from tablet up; full width on small phones). */
+.sec-media { max-width: 100%; }
+@media (min-width: 640px) {
+  .sec-imgsize .sec-media { width: var(--sec-img, 100%); margin-inline: auto; }
+}
+
+/* Picture corners. */
+.sec-corners-square .sec-media :is(img, .ipad-frame, .mb-slot, video, iframe),
+.sec-corners-square .sec-media.mb-slot,
+.sec-corners-square [data-section] figure > button { border-radius: 0 !important; }
+.sec-corners-rounded .sec-media :is(img, .mb-slot, video, iframe),
+.sec-corners-rounded .sec-media.mb-slot,
+.sec-corners-rounded figure > button { border-radius: 12px !important; }
+.sec-corners-rounded .sec-media .ipad-frame { border-radius: 18px !important; }
+.sec-corners-rounded .sec-media .ipad-frame img { border-radius: 8px !important; }
+.sec-corners-round .sec-media :is(img, .mb-slot, video, iframe),
+.sec-corners-round .sec-media.mb-slot,
+.sec-corners-round figure > button { border-radius: 44px !important; }
+.sec-corners-round .sec-media .ipad-frame { border-radius: 48px !important; padding: clamp(12px, 1.6vw, 22px); }
+.sec-corners-round .sec-media .ipad-frame img { border-radius: 30px !important; }
+.sec-corners-square .sec-media a, .sec-corners-rounded .sec-media a, .sec-corners-round .sec-media a { border-radius: 0; }
+
+/* Text size: scales headings and body text (outermost text elements only, so nothing is scaled twice). */
+.sec-text-small :is(h1, h2, h3, h4, p, li, dt, dd, blockquote, figcaption, label, .overline):not(:is(h1, h2, h3, h4, p, li, dt, dd, blockquote, figcaption, label) *) { zoom: 0.9; }
+.sec-text-large :is(h1, h2, h3, h4, p, li, dt, dd, blockquote, figcaption, label, .overline):not(:is(h1, h2, h3, h4, p, li, dt, dd, blockquote, figcaption, label) *) { zoom: 1.13; }
+
+/* Section width. Default (and "wide") = the page's content width. */
+.sec-w-narrow { max-width: 780px; margin-inline: auto; }
+.sec-w-normal { max-width: 1120px; margin-inline: auto; }
+.sec.sec-w-full { width: 100vw; max-width: 100vw; margin-inline: calc(50% - 50vw); padding-inline: 28px; border-radius: 0; }
+@media (max-width: 740px) {
+  .sec.sec-w-full { padding-inline: 16px; }
+}
+
+/* ---------- Visual editor preview only (/__preview): drag sections, resize pictures ---------- */
+.mb-bar .mb-drag { cursor: grab; touch-action: none; background: #ffffff33; }
+.mb-bar .mb-drag span { color: inherit; padding: 0; letter-spacing: 0; }
+html.mb-dragging, html.mb-dragging * { cursor: grabbing !important; user-select: none !important; }
+html.mb-dragging .mb-blk:not(.mb-dragsrc) > :is(.mb-bar, .mb-add) { display: none !important; }
+html.mb-dragging .mb-blk:hover { outline: none; }
+.mb-blk.mb-dragsrc { outline: 3px dashed #0a86db !important; outline-offset: -3px; }
+.mb-blk.mb-dragsrc > .mb-body { opacity: 0.45; }
+.mb-blk.mb-dragsrc > .mb-bar { display: flex; }
+.mb-dropline { position: fixed; z-index: 95; height: 4px; margin-top: -2px; border-radius: 4px; background: #0a86db; box-shadow: 0 0 0 3px #0a86db40; pointer-events: none; }
+.mb-dropline::before, .mb-dropline::after { content: ''; position: absolute; top: -5px; width: 14px; height: 14px; border-radius: 50%; background: #0a86db; }
+.mb-dropline::before { left: -4px; }
+.mb-dropline::after { right: -4px; }
+.mb-dropline span { position: absolute; left: 50%; top: -15px; translate: -50% 0; padding: 4px 12px; border-radius: 99px; background: #0a86db; color: #fff; font: 700 12px system-ui, sans-serif; white-space: nowrap; }
+.mb-ghost { position: fixed; z-index: 96; pointer-events: none; max-width: 320px; padding: 7px 13px; border-radius: 10px; background: #06335a; color: #fff; font: 600 12.5px system-ui, sans-serif; box-shadow: 0 10px 28px -8px #06335acc; }
+.mb-resize { position: fixed; z-index: 70; width: 24px; height: 24px; margin: -12px 0 0 -12px; padding: 0; border: 3px solid #fff; border-radius: 50%; background: #0a86db; box-shadow: 0 2px 10px #06335a80; cursor: nwse-resize; touch-action: none; }
+.mb-resize::after { content: ''; position: absolute; inset: 5px; border-right: 2px solid #fff; border-bottom: 2px solid #fff; }
+.mb-resize:hover, html.mb-resizing .mb-resize { transform: scale(1.15); }
+.mb-resize-tag { position: fixed; z-index: 71; pointer-events: none; translate: -100% 18px; padding: 5px 11px; border-radius: 99px; background: #06335a; color: #fff; font: 700 12px system-ui, sans-serif; white-space: nowrap; }
+html.mb-resizing, html.mb-resizing * { cursor: nwse-resize !important; user-select: none !important; }
+.sec-media.mb-resizing-now { outline: 2px dashed #0a86db; outline-offset: 4px; }
+
 @keyframes marquee {
   to { transform: translateX(-50%); }
 }

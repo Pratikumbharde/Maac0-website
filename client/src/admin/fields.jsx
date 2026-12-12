@@ -149,7 +149,7 @@ export function FieldInput({ field: f, value, onChange, error, errors, errKey, d
             value={value ?? ''}
             onChange={(e) => onChange(e.target.value)}
             {...common}
-            placeholder={f.placeholder || (f.type === 'url' ? 'https://… or /path' : undefined)}
+            placeholder={f.placeholder || (f.type === 'url' ? 'https://… or /page-name' : undefined)}
           />
         </Shell>
       );
@@ -163,7 +163,7 @@ function MarkdownField({ id, f, value, onChange, error, disabled }) {
     <Shell
       id={id}
       label={f.label}
-      hint={f.hint || 'Markdown supported: # Heading, **bold**, *italic*, [link](https://…), - list, 1. list, > quote'}
+      hint={f.hint || 'Formatting: **bold**, *italic*, start a line with - for a bullet list or 1. for a numbered list, # for a heading, [link text](https://…) for a link. Use Preview to check.'}
       error={error}
       counter={
         <div className="flex gap-1 text-xs" role="group" aria-label="Editor mode">
@@ -177,7 +177,7 @@ function MarkdownField({ id, f, value, onChange, error, disabled }) {
       }
     >
       {preview ? (
-        <div className="prose-cms min-h-[160px] rounded-[10px] border border-line bg-surface p-4" dangerouslySetInnerHTML={{ __html: renderMarkdown(value || '') || '<p><em>Nothing to preview.</em></p>' }} />
+        <div className="prose-cms min-h-[160px] rounded-[10px] border border-line bg-surface p-4" dangerouslySetInnerHTML={{ __html: renderMarkdown(value || '') || '<p><em>Nothing written yet.</em></p>' }} />
       ) : (
         <textarea id={id} className="input min-h-[160px] font-mono text-[13px]" rows={f.rows || 8} value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} />
       )}
@@ -220,7 +220,7 @@ function RefMulti({ id, f, value, onChange, error, disabled }) {
           {selected.length === 0 && <li className="px-1 py-1 text-xs text-muted">None selected</li>}
           {selected.map((sid) => (
             <li key={sid} className="flex items-center gap-1 rounded-full bg-sage py-1 pr-1 pl-3 text-xs font-medium">
-              {labelOf(byId[sid]) || 'Unknown item'}
+              {labelOf(byId[sid]) || 'Item not found'}
               <button type="button" disabled={disabled} className="grid h-5 w-5 place-items-center rounded-full hover:bg-[#00000014]" aria-label={`Remove ${labelOf(byId[sid])}`} onClick={() => onChange(selected.filter((x) => x !== sid))}>
                 ×
               </button>
@@ -234,7 +234,7 @@ function RefMulti({ id, f, value, onChange, error, disabled }) {
           disabled={disabled || (!loading && available.length === 0)}
           onChange={(e) => e.target.value && onChange([...selected, e.target.value])}
         >
-          <option value="">{loading ? 'Loading…' : available.length ? `Add ${f.itemName || 'item'}…` : 'All items selected'}</option>
+          <option value="">{loading ? 'Loading…' : available.length ? `Add ${f.itemName || 'item'}…` : items.length ? 'All of them are already chosen' : 'Nothing to choose yet'}</option>
           {available.map((o) => (
             <option key={o._id} value={o._id}>
               {labelOf(o)}
@@ -290,19 +290,100 @@ function TagsInput({ id, f, value, onChange, error, disabled }) {
   );
 }
 
+/* ---------- Drag-to-reorder (HTML5 drag events, drag starts only from the ⠿ handle) ---------- */
+const DRAG_TYPE = 'application/x-cms-reorder';
+
+function reorder(arr, from, to) {
+  const next = [...arr];
+  const [x] = next.splice(from, 1);
+  next.splice(to, 0, x);
+  return next;
+}
+
+/** Shared drag state for one list. onMove(from, to) receives final indexes. */
+function useDragReorder(onMove, disabled) {
+  const [drag, setDrag] = useState(null); // { from, over, after }
+  const targetOf = (d) => {
+    let to = d.after ? d.over + 1 : d.over;
+    if (to > d.from) to -= 1;
+    return to;
+  };
+  const handleProps = (i) =>
+    disabled
+      ? {}
+      : {
+          draggable: true,
+          onDragStart: (e) => {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData(DRAG_TYPE, String(i));
+            const row = e.currentTarget.closest('[data-reorder-row]');
+            if (row) e.dataTransfer.setDragImage(row, 16, 16);
+            // Defer the re-render so the browser has captured the drag image first.
+            setTimeout(() => setDrag({ from: i, over: i, after: false }), 0);
+          },
+          onDragEnd: () => setDrag(null),
+        };
+  const rowProps = (i) => ({
+    'data-reorder-row': '',
+    onDragOver: (e) => {
+      if (!drag) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const r = e.currentTarget.getBoundingClientRect();
+      const after = e.clientY > r.top + r.height / 2;
+      if (drag.over !== i || drag.after !== after) setDrag({ ...drag, over: i, after });
+    },
+    onDrop: (e) => {
+      if (!drag) return;
+      e.preventDefault();
+      const to = targetOf(drag);
+      if (to !== drag.from) onMove(drag.from, to);
+      setDrag(null);
+    },
+  });
+  /** 'before' | 'after' | null — where to draw the drop line for row i. */
+  const indicator = (i) => (drag && drag.over === i && targetOf(drag) !== drag.from ? (drag.after ? 'after' : 'before') : null);
+  return { handleProps, rowProps, indicator, dragging: drag ? drag.from : null };
+}
+
+function DragHandle({ disabled, ...props }) {
+  if (disabled) return null;
+  return (
+    <span
+      {...props}
+      aria-hidden="true"
+      title="Drag to move (or use the arrow buttons)"
+      data-drag-handle=""
+      className="grid h-8 w-6 shrink-0 cursor-grab select-none place-items-center rounded-md text-base leading-none text-muted hover:bg-sage hover:text-ink active:cursor-grabbing"
+    >
+      ⠿
+    </span>
+  );
+}
+
+function DropLine({ where }) {
+  if (!where) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className={cx('pointer-events-none absolute right-0 left-0 z-10 h-[3px] rounded-full bg-link', where === 'before' ? '-top-[6px]' : '-bottom-[6px]')}
+    />
+  );
+}
+
 /* ---------- List of plain strings ---------- */
 function StringList({ id, f, value, onChange, error, disabled }) {
   const items = Array.isArray(value) ? value : [];
-  const move = (i, d) => {
-    const next = [...items];
-    [next[i], next[i + d]] = [next[i + d], next[i]];
-    onChange(next);
-  };
+  const moveTo = (from, to) => onChange(reorder(items, from, to));
+  const move = (i, d) => moveTo(i, i + d);
+  const dnd = useDragReorder(moveTo, disabled);
   return (
     <Shell id={id} label={f.label} hint={f.hint} error={error} as="span">
       <div className="grid gap-2">
         {items.map((s, i) => (
-          <div key={i} className="flex items-center gap-1">
+          <div key={i} {...dnd.rowProps(i)} className={cx('relative flex items-center gap-1', dnd.dragging === i && 'opacity-40')}>
+            <DropLine where={dnd.indicator(i)} />
+            <DragHandle disabled={disabled} {...dnd.handleProps(i)} />
             <input className="input" aria-label={`${f.label} ${i + 1}`} value={s} disabled={disabled} onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} />
             <IconButton label="Move up" disabled={disabled || i === 0} onClick={() => move(i, -1)}>↑</IconButton>
             <IconButton label="Move down" disabled={disabled || i === items.length - 1} onClick={() => move(i, 1)}>↓</IconButton>
@@ -326,10 +407,10 @@ export function ImageField({ id, f, value, onChange, error, disabled }) {
     <Shell id={id} label={f.label} hint={f.hint} error={error}>
       <div className="flex flex-col gap-3 rounded-[10px] border border-line bg-surface p-3 sm:flex-row sm:items-center">
         <div className="grid h-24 w-36 shrink-0 place-items-center overflow-hidden rounded-lg bg-sage">
-          {value ? <Img src={value} alt="" className="h-full w-full object-contain" /> : <span className="text-xs text-muted">No image</span>}
+          {value ? <Img src={value} alt="" className="h-full w-full object-contain" /> : <span className="text-xs text-muted">No picture</span>}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <input id={id} className="input" value={value ?? ''} placeholder="/uploads/… or https://…" onChange={(e) => onChange(e.target.value)} disabled={disabled} />
+          <input id={id} className="input" value={value ?? ''} placeholder="Choose from the library, or paste a picture link" onChange={(e) => onChange(e.target.value)} disabled={disabled} />
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-dark btn-sm" disabled={disabled} onClick={() => setOpen(true)}>
               Choose from library
@@ -361,8 +442,8 @@ function LinkEditor({ id, f, value, onChange, error, disabled }) {
   return (
     <Shell id={id} label={f.label} hint={f.hint} error={error} as="span">
       <div className="grid gap-2 sm:grid-cols-2">
-        <input className="input" aria-label={`${f.label} label`} placeholder="Button label" value={v.label ?? ''} disabled={disabled} onChange={(e) => onChange({ ...v, label: e.target.value })} />
-        <input className="input" aria-label={`${f.label} URL`} placeholder="/contact or https://…" value={v.url ?? ''} disabled={disabled} onChange={(e) => onChange({ ...v, url: e.target.value })} />
+        <input className="input" aria-label={`${f.label} text`} placeholder="Button text" value={v.label ?? ''} disabled={disabled} onChange={(e) => onChange({ ...v, label: e.target.value })} />
+        <input className="input" aria-label={`${f.label} link`} placeholder="Button link, e.g. /contact or https://…" value={v.url ?? ''} disabled={disabled} onChange={(e) => onChange({ ...v, url: e.target.value })} />
       </div>
     </Shell>
   );
@@ -372,17 +453,22 @@ function LinkEditor({ id, f, value, onChange, error, disabled }) {
 export function ListEditor({ f, value, onChange, errors, errKey, disabled, root }) {
   const items = Array.isArray(value) ? value : [];
   const [collapsed, setCollapsed] = useState({});
-  const move = (i, d) => {
-    const next = [...items];
-    [next[i], next[i + d]] = [next[i + d], next[i]];
-    onChange(next);
+  const moveTo = (from, to) => {
+    onChange(reorder(items, from, to));
+    // Keep each item's open/closed state with the item it belongs to.
+    setCollapsed((c) => {
+      const flags = reorder(items.map((_, j) => !!c[j]), from, to);
+      return Object.fromEntries(flags.map((v, j) => [j, v]));
+    });
   };
+  const move = (i, d) => moveTo(i, i + d);
+  const dnd = useDragReorder(moveTo, disabled);
   const listError = errors?.[errKey];
   return (
     <div className="grid gap-2">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[13px] font-semibold">{f.label}</span>
-        <span className="text-xs text-muted">{items.length} item(s)</span>
+        <span className="text-xs text-muted">{items.length === 1 ? '1 item' : `${items.length} items`}</span>
       </div>
       {f.hint && <small className="-mt-1 text-xs text-muted">{f.hint}</small>}
       {listError && <small className="text-xs text-[#b42318]">{listError}</small>}
@@ -392,8 +478,10 @@ export function ListEditor({ f, value, onChange, errors, errKey, disabled, root 
           const hasErr = Object.keys(errors || {}).some((k) => k.startsWith(itemErrPrefix));
           const isCollapsed = collapsed[i] && !hasErr;
           return (
-            <li key={i} className={cx('rounded-xl border bg-surface', hasErr ? 'border-[#e8a39b]' : 'border-line')}>
-              <div className="flex items-center gap-1 px-3 py-2">
+            <li key={i} {...dnd.rowProps(i)} className={cx('relative rounded-xl border bg-surface', hasErr ? 'border-[#e8a39b]' : 'border-line', dnd.dragging === i && 'opacity-40')}>
+              <DropLine where={dnd.indicator(i)} />
+              <div className="flex items-center gap-1 py-2 pr-3 pl-1.5">
+                <DragHandle disabled={disabled} {...dnd.handleProps(i)} />
                 <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-medium" onClick={() => setCollapsed((c) => ({ ...c, [i]: !c[i] }))} aria-expanded={!isCollapsed}>
                   <span className="text-xs text-muted" aria-hidden="true">{isCollapsed ? '▸' : '▾'}</span>
                   <span className="truncate">{(f.itemLabel && f.itemLabel(item, i)) || `${f.itemName || 'Item'} ${i + 1}`}</span>
@@ -435,27 +523,27 @@ export function ListEditor({ f, value, onChange, errors, errKey, disabled, root 
 
 /* ---------- SEO panel with snippet preview ---------- */
 const SEO_FIELDS = [
-  { name: 'title', label: 'Meta title', type: 'text', recommended: 60, max: 120, hint: 'Leave empty to use the item name.' },
-  { name: 'canonical', label: 'Canonical URL', type: 'url', hint: 'Only set when this content lives at another URL.' },
-  { name: 'description', label: 'Meta description', type: 'textarea', recommended: 160, max: 320, rows: 3 },
-  { name: 'ogImage', label: 'Social sharing image', type: 'image', hint: 'Recommended 1200×630. Falls back to the cover image.' },
-  { name: 'noindex', label: 'Hide from search engines (noindex)', type: 'toggle' },
+  { name: 'title', label: 'Title shown in Google', type: 'text', recommended: 60, max: 120, hint: 'Leave empty to use the name.' },
+  { name: 'canonical', label: 'Original page address (advanced — usually leave empty)', type: 'url', hint: 'Only fill this in if the same text is also published on another website.' },
+  { name: 'description', label: 'Description shown in Google', hint: 'One or two sentences that make people want to click.', type: 'textarea', recommended: 160, max: 320, rows: 3 },
+  { name: 'ogImage', label: 'Picture shown when shared on social media', type: 'image', hint: 'Best size 1200×630. If empty, the main picture is used.' },
+  { name: 'noindex', label: 'Hide from Google', hint: 'Search engines will not list this page. Visitors with the link can still open it.', type: 'toggle' },
 ];
 
 export function SeoPanel({ f, value, onChange, errors, errKey, disabled, root }) {
   const v = value || {};
   const fb = f.fallback ? f.fallback(root || {}) : {};
   const title = v.title || fb.title || 'Untitled';
-  const desc = v.description || fb.description || 'Add a meta description to control how this page appears in search results.';
+  const desc = v.description || fb.description || 'Add a description to choose the text Google shows under the title.';
   const path = fb.path || '/';
   return (
     <div className="grid gap-4">
       <div className="rounded-xl border border-line bg-white p-4 text-left dark:bg-[#f7faf5]" aria-label="Search result preview">
-        <span className="text-[11px] font-semibold tracking-wide text-[#647069] uppercase">Search preview</span>
+        <span className="text-[11px] font-semibold tracking-wide text-[#647069] uppercase">How it may look in Google</span>
         <p className="mt-2 truncate text-xs text-[#4d5156]">{(typeof window !== 'undefined' ? window.location.host : 'example.com') + path}</p>
         <p className="truncate text-lg text-[#1a0dab]">{title}</p>
         <p className="line-clamp-2 text-sm text-[#4d5156]">{desc}</p>
-        {v.noindex && <p className="mt-2 text-xs font-semibold text-[#b25e09]">This page is hidden from search engines.</p>}
+        {v.noindex && <p className="mt-2 text-xs font-semibold text-[#b25e09]">This page is hidden from Google.</p>}
       </div>
       <FormFields fields={SEO_FIELDS} value={v} onChange={onChange} errors={errors} prefix={`${errKey}.`} disabled={disabled} />
     </div>

@@ -128,6 +128,7 @@ const navigationSchema = new Schema(
     key: { type: String, enum: ['main'], default: 'main', unique: true },
     header: [navItem],
     headerCta: { type: linkSchema, default: () => ({}) },
+    headerContact: { show: { type: Boolean, default: true }, label: String, url: String },
     footer: [footerGroup],
   },
   { timestamps: true },

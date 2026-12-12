@@ -24,7 +24,7 @@ export default function DemoSteps({ value, onChange, disabled }) {
 
   return (
     <div className="grid gap-2">
-      <p className="text-xs text-muted">Use synthetic sample data only — never screenshots containing real customer records.</p>
+      <p className="text-xs text-muted">Use made-up sample data only. Never use screenshots that show real customer details.</p>
       <ol className="grid gap-2">
         {steps.map((s, i) => (
           <li key={i} className="rounded-xl border border-line bg-surface">
@@ -32,7 +32,7 @@ export default function DemoSteps({ value, onChange, disabled }) {
               <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-medium" aria-expanded={open === i} onClick={() => setOpen(open === i ? -1 : i)}>
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-lime text-xs text-on-lime">{i + 1}</span>
                 <span className="truncate">{s.title || 'Untitled step'}</span>
-                {s.hotspot && <span className="text-xs text-muted">· hotspot set</span>}
+                {s.hotspot && <span className="text-xs text-muted">· highlighted area set</span>}
               </button>
               <IconButton label="Move up" disabled={disabled || i === 0} onClick={() => move(i, -1)}>↑</IconButton>
               <IconButton label="Move down" disabled={disabled || i === steps.length - 1} onClick={() => move(i, 1)}>↓</IconButton>
@@ -44,7 +44,7 @@ export default function DemoSteps({ value, onChange, disabled }) {
                 {s.image && (
                   <div>
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold">Hotspot — click the screenshot to highlight an area</span>
+                      <span className="text-[13px] font-semibold">Highlighted area: click on the screenshot to point out one spot</span>
                       {s.hotspot && (
                         <button type="button" className="btn btn-secondary btn-sm" disabled={disabled} onClick={() => set(i, { ...s, hotspot: undefined })}>
                           Clear hotspot
@@ -54,7 +54,7 @@ export default function DemoSteps({ value, onChange, disabled }) {
                     <button
                       type="button"
                       disabled={disabled}
-                      aria-label="Set hotspot position"
+                      aria-label="Choose the highlighted spot"
                       className="relative block w-full max-w-2xl cursor-crosshair overflow-hidden rounded-xl border border-line"
                       onClick={(e) => {
                         const r = e.currentTarget.getBoundingClientRect();

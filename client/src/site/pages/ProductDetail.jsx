@@ -1,7 +1,7 @@
 import { useParams, useSearchParams } from 'react-router';
 import { useApi } from '@/lib/hooks';
 import { ButtonLink, ErrorState, LoadingBlock, Badge } from '@/components/ui';
-import { useSite } from '../context';
+import { usePageTheme, useSite } from '../context';
 import PageSeo, { breadcrumbLd } from '../components/PageSeo';
 import Markdown from '../components/Markdown';
 import ProductCard, { demoLink } from '../components/ProductCard';
@@ -36,6 +36,8 @@ export default function ProductDetail() {
 export function ProductView({ data, preview }) {
   const { t } = useSite();
   const { product: p, sections = [], plans = [], demos = [], testimonials = [], related = [] } = data;
+  // The product's own look (Theme builder → "Theme for: this product"), on top of the website theme.
+  usePageTheme(p.theme);
   const enabled = sections.filter((s) => s.enabled !== false);
   const hasHero = enabled.some((s) => s.type === 'hero');
   // A leading hero section renders above the overview; everything else follows it.

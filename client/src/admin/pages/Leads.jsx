@@ -42,7 +42,7 @@ function Leads() {
     list.setData((d) => ({ ...d, items: d.items.map((l) => (l._id === lead._id ? { ...l, status } : l)) }));
     try {
       await api.put(`/admin/leads/${lead._id}`, { status });
-      toast.success(`Lead marked ${status}`);
+      toast.success(`Enquiry marked as “${LEAD_STATUS_OPTIONS.find((o) => o.value === status)?.label || status}”`);
     } catch (e) {
       onAuthErr(e);
       toast.error(e);
@@ -55,28 +55,28 @@ function Leads() {
 
   return (
     <>
-      <Seo title="Leads" noindex />
+      <Seo title="Enquiries" noindex />
       <PageHeader
-        title="Leads & enquiries"
-        description="Sales, demo, support and general enquiries submitted through the website."
+        title="Enquiries"
+        description="Messages people sent through the forms on your website: sales questions, demo requests, support and more."
         actions={
           <a className="btn btn-secondary" href={exportHref} download>
-            ⇩ Export CSV
+            ⇩ Download as a spreadsheet
           </a>
         }
       />
       <div className="mb-4 flex flex-wrap gap-2">
-        <input className="input max-w-xs" type="search" placeholder="Search name, email, company…" aria-label="Search leads" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-        <select className="input w-auto" aria-label="Status" value={filters.status} onChange={(e) => setFilter('status', e.target.value)}>
-          <option value="">Status: all</option>
+        <input className="input max-w-xs" type="search" placeholder="Search name, email, company…" aria-label="Search enquiries" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+        <select className="input w-auto" aria-label="Progress" value={filters.status} onChange={(e) => setFilter('status', e.target.value)}>
+          <option value="">Any progress</option>
           {LEAD_STATUS_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
           ))}
         </select>
-        <select className="input w-auto" aria-label="Enquiry type" value={filters.enquiryType} onChange={(e) => setFilter('enquiryType', e.target.value)}>
-          <option value="">Type: all</option>
+        <select className="input w-auto" aria-label="Type of enquiry" value={filters.enquiryType} onChange={(e) => setFilter('enquiryType', e.target.value)}>
+          <option value="">Any type</option>
           {Object.entries(ENQUIRY_TYPES).map(([v, l]) => (
             <option key={v} value={v}>
               {l}
@@ -84,7 +84,7 @@ function Leads() {
           ))}
         </select>
         <select className="input w-auto max-w-[220px]" aria-label="Product" value={filters.product} onChange={(e) => setFilter('product', e.target.value)}>
-          <option value="">Product: all</option>
+          <option value="">Any product</option>
           {(options.data?.products || []).map((p) => (
             <option key={p._id} value={p._id}>
               {p.name}
@@ -107,7 +107,7 @@ function Leads() {
               setFilters({ status: '', enquiryType: '', product: '', from: '', to: '' });
             }}
           >
-            Clear filters
+            Show everything again
           </button>
         )}
       </div>
@@ -117,21 +117,21 @@ function Leads() {
       ) : !list.data ? (
         <LoadingBlock />
       ) : list.data.items.length === 0 ? (
-        <EmptyState title={filtered ? 'No matching leads' : 'No leads yet'}>
-          {filtered ? 'Try different filters.' : 'Enquiries from the contact and demo forms will appear here.'}
+        <EmptyState title={filtered ? 'No enquiries match' : 'No enquiries yet'}>
+          {filtered ? 'Try other words or choices above.' : 'When someone sends the contact or demo form, it shows up here.'}
         </EmptyState>
       ) : (
         <>
           <TableCard>
             <thead>
               <tr>
-                <th>Contact</th>
+                <th>Person</th>
                 <th>Company</th>
                 <th>Type</th>
                 <th>Product</th>
-                <th>Status</th>
-                <th>Received</th>
-                <th className="text-right">Actions</th>
+                <th>Progress</th>
+                <th>Sent</th>
+                <th className="text-right">Options</th>
               </tr>
             </thead>
             <tbody>
@@ -151,7 +151,7 @@ function Leads() {
                   <td>{labelOf(l.product) || options.data?.products?.find((p) => p._id === l.product)?.name || '—'}</td>
                   <td>
                     {canWrite ? (
-                      <select className="input w-auto py-1 text-xs" aria-label={`Status for ${l.name}`} value={l.status} onChange={(e) => quickStatus(l, e.target.value)}>
+                      <select className="input w-auto py-1 text-xs" aria-label={`Progress for ${l.name}`} value={l.status} onChange={(e) => quickStatus(l, e.target.value)}>
                         {LEAD_STATUS_OPTIONS.map((o) => (
                           <option key={o.value} value={o.value}>
                             {o.label}
@@ -205,7 +205,7 @@ function LeadDrawer({ id, canWrite, onClose, onChanged }) {
     try {
       const doc = await api.put(`/admin/leads/${id}`, patch);
       setData((l) => ({ ...l, ...doc, notes: doc.notes || l.notes }));
-      toast.success('Lead updated');
+      toast.success('Enquiry updated');
       onChanged();
     } catch (e) {
       onAuthErr(e);
@@ -233,11 +233,11 @@ function LeadDrawer({ id, canWrite, onClose, onChanged }) {
   };
 
   const remove = async () => {
-    const ok = await confirm({ title: 'Delete lead?', message: 'The lead and its notes will be permanently deleted.', confirmLabel: 'Delete', danger: true });
+    const ok = await confirm({ title: 'Delete this enquiry?', message: 'The enquiry and its notes will be deleted for good. You can’t undo this.', confirmLabel: 'Delete', danger: true });
     if (!ok) return;
     try {
       await api.del(`/admin/leads/${id}`);
-      toast.success('Lead deleted');
+      toast.success('Enquiry deleted');
       onChanged();
       onClose();
     } catch (e) {
@@ -251,18 +251,18 @@ function LeadDrawer({ id, canWrite, onClose, onChanged }) {
         ['Email', lead.email && <a className="text-moss underline" href={`mailto:${lead.email}`}>{lead.email}</a>],
         ['Phone', lead.phone && <a className="text-moss underline" href={`tel:${lead.phone}`}>{lead.phone}</a>],
         ['Company', lead.company],
-        ['Designation', lead.designation],
-        ['Enquiry type', ENQUIRY_TYPES[lead.enquiryType] || lead.enquiryType],
+        ['Job title', lead.designation],
+        ['Type of enquiry', ENQUIRY_TYPES[lead.enquiryType] || lead.enquiryType],
         ['Product', labelOf(lead.product) || options.data?.products?.find((p) => p._id === lead.product)?.name],
-        ['Submitted', formatDateTime(lead.createdAt)],
-        ['Source page', lead.sourcePage],
-        ['Consent', lead.consent ? 'Accepted privacy notice' : 'Not recorded'],
-        ['UTM', lead.utm && Object.values(lead.utm).some(Boolean) ? Object.entries(lead.utm).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(' · ') : null],
+        ['Sent on', formatDateTime(lead.createdAt)],
+        ['Sent from page', lead.sourcePage],
+        ['Agreed to be contacted', lead.consent ? 'Yes, accepted the privacy note' : 'Not recorded'],
+        ['Came from (ad or campaign)', lead.utm && Object.values(lead.utm).some(Boolean) ? Object.entries(lead.utm).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join(' · ') : null],
       ].filter(([, v]) => v)
     : [];
 
   return (
-    <Modal title={lead ? lead.name : 'Lead'} onClose={onClose} side="right">
+    <Modal title={lead ? lead.name : 'Enquiry'} onClose={onClose} side="right">
       {error ? (
         <AdminError error={error} onRetry={reload} />
       ) : !lead ? (
@@ -271,12 +271,12 @@ function LeadDrawer({ id, canWrite, onClose, onChanged }) {
         <div className="grid gap-5">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={lead.status} />
-            <span className="text-xs text-muted">Received {timeAgo(lead.createdAt)}</span>
+            <span className="text-xs text-muted">Sent {timeAgo(lead.createdAt)}</span>
           </div>
           {canWrite && (
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="label">
-                <span>Status</span>
+                <span>Progress</span>
                 <select className="input" value={lead.status} disabled={busy} onChange={(e) => update({ status: e.target.value })}>
                   {LEAD_STATUS_OPTIONS.map((o) => (
                     <option key={o.value} value={o.value}>
@@ -286,9 +286,9 @@ function LeadDrawer({ id, canWrite, onClose, onChanged }) {
                 </select>
               </label>
               <label className="label">
-                <span>Assigned to</span>
+                <span>Who is handling it</span>
                 <select className="input" value={idOf(lead.assignedTo)} disabled={busy} onChange={(e) => update({ assignedTo: e.target.value || null })}>
-                  <option value="">Unassigned</option>
+                  <option value="">Nobody yet</option>
                   {(options.data?.users || []).map((u) => (
                     <option key={u._id} value={u._id}>
                       {u.name || u.email}
@@ -298,7 +298,7 @@ function LeadDrawer({ id, canWrite, onClose, onChanged }) {
               </label>
             </div>
           )}
-          <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 text-sm">
+          <dl className="grid grid-cols-[150px_1fr] gap-x-3 gap-y-2 text-sm">
             {rows.map(([k, v]) => (
               <div key={k} className="contents">
                 <dt className="text-muted">{k}</dt>
@@ -313,7 +313,7 @@ function LeadDrawer({ id, canWrite, onClose, onChanged }) {
             </div>
           )}
           <div>
-            <h3 className="mb-2 text-sm font-semibold">Internal notes</h3>
+            <h3 className="mb-2 text-sm font-semibold">Team notes</h3>
             {lead.notes?.length ? (
               <ol className="grid gap-2">
                 {[...lead.notes].reverse().map((n, i) => (
@@ -333,10 +333,10 @@ function LeadDrawer({ id, canWrite, onClose, onChanged }) {
                 <label className="sr-only" htmlFor="lead-note">
                   Add a note
                 </label>
-                <textarea id="lead-note" className="input" rows={3} placeholder="Add an internal note (not visible to the customer)" value={note} onChange={(e) => setNote(e.target.value)} />
+                <textarea id="lead-note" className="input" rows={3} placeholder="Write a note for your team. The customer never sees it." value={note} onChange={(e) => setNote(e.target.value)} />
                 <div className="flex justify-between">
                   <button type="button" className="btn btn-ghost btn-sm text-[#b42318]" onClick={remove}>
-                    Delete lead
+                    Delete enquiry
                   </button>
                   <Button type="submit" size="sm" loading={busy} disabled={!note.trim()}>
                     Add note

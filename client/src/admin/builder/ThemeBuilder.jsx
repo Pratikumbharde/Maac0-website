@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Button, LoadingBlock, cx } from '@/components/ui';
@@ -8,7 +8,7 @@ import { IconButton, Modal } from '../ui';
 import { AdminError, Forbidden, useAuthAware } from '../guards';
 import { useAuth, useConfirm, useToast } from '../providers';
 import { useUnsavedWarning } from '../ResourceManager';
-import { COLOR_KEYS, DEFAULT_THEME, HEX, contrast, normalizeTheme, safeFont, themeCss } from '@/site/theme';
+import { COLOR_KEYS, DEFAULT_THEME, HEX, contrast, mergeThemeOverrides, normalizeTheme, safeFont, themeCss, themeOverrides } from '@/site/theme';
 
 /* ---------- constants ---------- */
 const DEVICES = [
@@ -18,21 +18,21 @@ const DEVICES = [
 ];
 const GROUP_ORDER = ['Text', 'Page background', 'Cards & panels', 'Brand', 'Buttons & forms', 'Header & footer', 'Status'];
 const FONTS = [
-  { label: 'Segoe UI / Inter (default)', value: DEFAULT_THEME.fontFamily },
-  { label: 'System UI', value: "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" },
+  { label: 'Segoe UI / Inter (standard)', value: DEFAULT_THEME.fontFamily },
+  { label: 'The device’s own font', value: "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" },
   { label: 'Helvetica / Arial', value: "'Helvetica Neue', Helvetica, Arial, sans-serif" },
   { label: 'Verdana', value: 'Verdana, Geneva, Tahoma, sans-serif' },
   { label: 'Trebuchet', value: "'Trebuchet MS', 'Lucida Grande', Arial, sans-serif" },
   { label: 'Georgia (serif)', value: "Georgia, 'Times New Roman', serif" },
   { label: 'Palatino (serif)', value: "'Palatino Linotype', Palatino, 'Book Antiqua', serif" },
   { label: 'Garamond (serif)', value: "Garamond, 'EB Garamond', Georgia, serif" },
-  { label: 'Monospace', value: "ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace" },
+  { label: 'Typewriter style', value: "ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace" },
 ];
 const WEIGHTS = [300, 400, 500, 600, 700, 800, 900];
 const BUTTON_SHAPES = [
-  { label: 'Pill', value: 999 },
-  { label: 'Rounded', value: 12 },
-  { label: 'Square', value: 4 },
+  { label: 'Fully round', value: 999 },
+  { label: 'Slightly round', value: 12 },
+  { label: 'Almost square', value: 4 },
 ];
 /** [foreground, background, minimum ratio] — 3 for large text / UI elements. */
 const CONTRAST_PAIRS = [
@@ -82,16 +82,29 @@ const PRESETS = [
 ];
 
 const ser = (t) => JSON.stringify(normalizeTheme(t));
+const SHADOW_LABELS = { none: 'None', soft: 'Soft', strong: 'Strong' };
 const isTyping = (el) => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
 /* ================= Page ================= */
 export default function ThemeBuilder() {
   const { can } = useAuth();
+  // ?product=<id> → edit that product's own look (stored as overrides of the website theme).
+  const [params] = useSearchParams();
+  const productId = params.get('product') || '';
   if (!can('settings:read')) return <Forbidden perm="settings:read" />;
-  return <Builder canWrite={can('settings:write')} />;
+  if (productId && !can('products:read')) return <Forbidden perm="products:read" />;
+  return (
+    <Builder
+      key={productId || 'site'}
+      productId={productId}
+      canWrite={productId ? can('products:write') : can('settings:write')}
+      canProducts={can('products:read')}
+    />
+  );
 }
 
-function Builder({ canWrite }) {
+function Builder({ canWrite, productId, canProducts }) {
+  const [, setParams] = useSearchParams();
   const toast = useToast();
   const confirm = useConfirm();
   const onAuthErr = useAuthAware();
@@ -99,6 +112,11 @@ function Builder({ canWrite }) {
   const { data: settings, error: loadErr, reload } = useApi('/admin/settings');
   const { data: defaults } = useApi('/admin/settings/defaults');
   const { data: productList } = useApi('/public/products?limit=1');
+  // Product mode: the website theme is the starting point; only differences are saved on the product.
+  const siteTheme = useMemo(() => (settings ? normalizeTheme(settings.theme) : null), [settings]);
+  const { data: product, error: productErr, reload: reloadProduct } = useApi(productId ? `/admin/products/${productId}` : null);
+  const { data: allProducts, reload: reloadProducts } = useApi(canProducts ? '/admin/products?limit=500&sort=name' : null);
+  const productPage = product?.slug ? `/products/${product.slug}?preview=1` : '';
 
   const [theme, setThemeState] = useState(null);
   const themeRef = useRef(null);
@@ -115,14 +133,15 @@ function Builder({ canWrite }) {
   const [frameKey, setFrameKey] = useState(0);
 
   useEffect(() => {
-    if (!settings) return;
-    const t = normalizeTheme(settings.theme);
+    if (productId ? !siteTheme || !product : !settings) return;
+    const t = productId ? mergeThemeOverrides(siteTheme, product.theme) : normalizeTheme(settings.theme);
+    if (productId && product.slug) setPage(`/products/${product.slug}?preview=1`);
     themeRef.current = t;
     setThemeState(t);
     setSaved(ser(t));
     histRef.current = { past: [], future: [] };
     setHist(histRef.current);
-  }, [settings]);
+  }, [settings, productId, siteTheme, product]);
 
   const dirty = theme && ser(theme) !== saved;
   useUnsavedWarning(dirty);
@@ -223,12 +242,15 @@ function Builder({ canWrite }) {
   useEffect(() => {
     push();
   }, [theme, push]);
+  // Latest push (current light/dark choice) for the timer below — a switch right after load must not be undone.
+  const pushRef = useRef(push);
+  pushRef.current = push;
   const onFrameLoad = () => {
     push();
     // The site keeps adding its own <style id="site-theme"> after load; keep ours last for a moment.
     let n = 0;
     const iv = setInterval(() => {
-      push();
+      pushRef.current();
       if (++n > 8) clearInterval(iv);
     }, 250);
   };
@@ -238,19 +260,20 @@ function Builder({ canWrite }) {
 
   const productSlug = productList?.items?.[0]?.slug;
   const pages = useMemo(
-    () => [
+    () => productId ? (productPage ? [{ value: productPage, label: `This product: ${product.name}` }] : []) : [
       { value: '/', label: 'Home' },
       { value: '/products', label: 'Products' },
       ...(productSlug ? [{ value: `/products/${productSlug}`, label: `Product: ${productList.items[0].name || productSlug}` }] : []),
       { value: '/pricing', label: 'Pricing' },
       { value: '/contact', label: 'Contact' },
     ],
-    [productSlug, productList],
+    [productSlug, productList, productId, productPage, product],
   );
 
   /* ---------- actions ---------- */
   const save = async () => {
     if (!canWrite || !theme) return;
+    if (productId) return saveProduct();
     setSaving(true);
     setErrors({});
     try {
@@ -261,7 +284,7 @@ function Builder({ canWrite }) {
       setSaved(ser(t));
       // Refresh this browser's cached copy of the public bootstrap (served with max-age) so "View live" shows the new theme.
       fetch('/api/public/bootstrap', { cache: 'reload', credentials: 'same-origin' }).catch(() => {});
-      toast.success('Theme saved — your site now uses it');
+      toast.success('Saved. Your website now uses these colours and fonts.');
     } catch (err) {
       onAuthErr(err);
       setErrors(err.fieldErrors || {});
@@ -270,53 +293,111 @@ function Builder({ canWrite }) {
       setSaving(false);
     }
   };
+  /** Product mode: store only what differs from the website theme (nothing left = website theme again). */
+  async function saveProduct() {
+    setSaving(true);
+    setErrors({});
+    try {
+      const doc = await api.put(`/admin/products/${productId}/theme`, { theme: themeOverrides(theme, siteTheme) });
+      const t = mergeThemeOverrides(siteTheme, doc?.theme);
+      themeRef.current = t;
+      setThemeState(t);
+      setSaved(ser(t));
+      reloadProducts();
+      toast.success(doc?.theme ? `Saved. “${product.name}” now has its own look.` : `Saved. “${product.name}” looks like the rest of the website again.`);
+    } catch (err) {
+      onAuthErr(err);
+      setErrors(Object.fromEntries(Object.entries(err.fieldErrors || {}).map(([k, m]) => [k.startsWith('theme.') ? k : `theme.${k}`, m])));
+      toast.error(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  /** Switch between the whole website and one product ("Theme for:"). */
+  const switchTarget = async (id) => {
+    if (id === productId) return;
+    if (dirty && !(await confirm({ title: 'Switch without saving?', message: 'Your changes to colours and fonts are not saved yet. They will be lost.', confirmLabel: 'Switch anyway', danger: true }))) return;
+    setParams(id ? { product: id } : {});
+  };
+  const backToSiteTheme = async () => {
+    if (!(await confirm({ title: 'Use the website’s look again?', message: `All of this product’s own colours, fonts and shapes are removed, so “${product?.name}” looks like the rest of the website. You can undo this, and nothing is saved until you click Save.`, confirmLabel: 'Use the website’s look' }))) return;
+    commit(siteTheme);
+    toast.success('This product now uses the website’s look. Click Save to keep it.');
+  };
   const discard = async () => {
-    if (!(await confirm({ title: 'Discard changes?', message: 'The theme goes back to the last saved version.', confirmLabel: 'Discard changes', danger: true }))) return;
+    if (!(await confirm({ title: 'Throw away your changes?', message: 'Colours and fonts go back to how they were when you last saved.', confirmLabel: 'Throw away changes', danger: true }))) return;
     commit(JSON.parse(saved));
   };
   const resetAll = async () => {
-    if (!(await confirm({ title: 'Reset everything to default?', message: 'All colours, fonts and shapes return to the original MAA0 theme. You can undo this, and nothing is saved until you click Save.', confirmLabel: 'Reset to default' }))) return;
+    if (!(await confirm({ title: 'Go back to the standard look?', message: 'All colours, fonts and shapes go back to the original MAA0 look. You can undo this, and nothing is saved until you click Save.', confirmLabel: 'Use the standard look' }))) return;
     commit(DEFAULT_THEME);
-    toast.success('Default theme applied — Undo to go back');
+    toast.success('Standard look applied. Click Undo (↶) to go back.');
   };
   const leave = async (to) => {
-    if (dirty && !(await confirm({ title: 'Leave without saving?', message: 'Your theme changes have not been saved.', confirmLabel: 'Leave', danger: true }))) return;
+    if (dirty && !(await confirm({ title: 'Leave without saving?', message: 'Your changes to colours and fonts are not saved yet. They will be lost.', confirmLabel: 'Leave anyway', danger: true }))) return;
     navigate(to);
   };
 
   if (loadErr) return <AdminError error={loadErr} onRetry={reload} />;
-  if (!theme) return <LoadingBlock className="min-h-screen" label="Opening the theme builder…" />;
+  if (productErr) return <AdminError error={productErr} onRetry={reloadProduct} />;
+  if (!theme) return <LoadingBlock className="min-h-screen" label="Opening colours & fonts…" />;
 
   const dev = DEVICES.find((d) => d.key === device);
   const colors = theme[mode];
+  // What the ↺ buttons go back to: the original theme (whole website) or the website theme (one product).
+  const base = productId ? siteTheme : D;
+  const own = productId ? themeOverrides(theme, siteTheme) : {};
+  const ownCount = Object.entries(own).reduce((n, [, v]) => n + (v && typeof v === 'object' ? Object.keys(v).length : 1), 0);
   const fields = defaults?.themeFields || {};
   const errorList = Object.entries(errors);
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#eef2ed] text-ink dark:bg-[#121b16]">
-      <Seo title="Theme builder" noindex />
+      <Seo title="Colours & fonts" noindex />
       {/* ---------- top bar ---------- */}
       <header className="z-30 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-white/90 px-3 py-2 backdrop-blur dark:bg-[#1b2821]/95">
         <a
-          href="/admin/settings"
+          href={productId ? `/admin/products/${productId}` : '/admin/settings'}
           className="btn btn-ghost btn-sm"
           onClick={(e) => {
             e.preventDefault();
-            leave('/admin/settings');
+            leave(productId ? `/admin/products/${productId}` : '/admin/settings');
           }}
         >
-          ← Settings
+          {productId ? '← Product' : '← Settings'}
         </a>
         <div className="min-w-0">
-          <h1 className="text-sm font-semibold">Theme builder</h1>
+          <h1 className="text-sm font-semibold">Colours & fonts</h1>
           <p role="status" aria-live="polite" className={cx('text-xs font-medium', dirty ? 'text-[#8a6a12]' : 'text-moss')}>
-            {!canWrite ? 'Read-only' : dirty ? '● Unsaved changes' : 'All changes saved'}
+            {!canWrite ? 'You can look but not change' : dirty ? '● Changes not saved yet' : 'All changes saved'}
           </p>
         </div>
 
+        {canProducts && (
+          <label className="ml-2 flex items-center gap-1.5 text-xs font-semibold" htmlFor="theme-target">
+            Change the look of:
+            <select
+              id="theme-target"
+              className={cx('input !w-auto max-w-[240px] !py-1 text-xs', productId && '!border-[#78952a] !bg-[#f4fbe3] dark:!bg-[#26331d]')}
+              value={productId}
+              onChange={(e) => switchTarget(e.target.value)}
+            >
+              <option value="">The whole website</option>
+              <optgroup label="Only one product">
+                {(allProducts?.items || (product ? [product] : [])).map((p) => (
+                  <option key={p._id} value={p._id}>
+                    {p.name}
+                    {p.theme && Object.keys(p.theme).length ? ' (own look)' : ''}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </label>
+        )}
+
         <div className="mx-auto flex items-center gap-2">
           <label className="sr-only" htmlFor="theme-page">
-            Preview page
+            Page to look at
           </label>
           <select id="theme-page" className="input !w-auto !py-1 text-xs" value={page} onChange={(e) => setPage(e.target.value)}>
             {pages.map((p) => (
@@ -325,7 +406,7 @@ function Builder({ canWrite }) {
               </option>
             ))}
           </select>
-          <div className="flex items-center gap-0.5 rounded-full border border-line bg-surface p-0.5" role="group" aria-label="Preview size">
+          <div className="flex items-center gap-0.5 rounded-full border border-line bg-surface p-0.5" role="group" aria-label="Screen size">
             {DEVICES.map((d) => (
               <button
                 key={d.key}
@@ -342,31 +423,36 @@ function Builder({ canWrite }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
-          <IconButton label="Undo (Ctrl+Z)" disabled={!canWrite || !hist.past.length} onClick={undo}>
+          <IconButton label="Undo the last change (Ctrl+Z)" disabled={!canWrite || !hist.past.length} onClick={undo}>
             ↶
           </IconButton>
           <IconButton label="Redo (Ctrl+Y)" disabled={!canWrite || !hist.future.length} onClick={redo}>
             ↷
           </IconButton>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setJsonOpen(true)}>
-            Export / import
+            Back up / restore
           </button>
-          {canWrite && (
+          {canWrite && productId && ownCount > 0 && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={backToSiteTheme}>
+              Use the website’s look again
+            </button>
+          )}
+          {canWrite && !productId && (
             <button type="button" className="btn btn-ghost btn-sm" onClick={resetAll}>
-              Reset all to default
+              Go back to the standard look
             </button>
           )}
           {canWrite && dirty && (
             <button type="button" className="btn btn-ghost btn-sm text-[#b42318]" onClick={discard}>
-              Discard changes
+              Throw away changes
             </button>
           )}
           <a href={page} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
-            View live ↗
+            See the live website ↗
           </a>
           {canWrite && (
             <Button id="theme-save" size="sm" loading={saving} disabled={!dirty} onClick={save}>
-              Save theme
+              {productId ? 'Save for this product' : 'Save'}
             </Button>
           )}
         </div>
@@ -375,18 +461,35 @@ function Builder({ canWrite }) {
         <ul role="alert" className="border-b border-[#f3c4bf] bg-[#fff4f2] px-4 py-2 text-sm text-[#7a1c12]">
           {errorList.map(([k, m]) => (
             <li key={k}>
-              <code>{k}</code>: {m}
+              {m}
             </li>
           ))}
         </ul>
       )}
 
+      {productId && product && (
+        <div role="note" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#d6e7b0] bg-[#f4fbe3] px-4 py-2 text-sm text-[#2f4a12] dark:border-[#3a4a2a] dark:bg-[#1f2a19] dark:text-[#dcefb8]">
+          <span>
+            <b>{product.name}</b>
+            {' · '}
+            {ownCount
+              ? `This product has its own look (${ownCount} ${ownCount === 1 ? 'change' : 'changes'}, marked “Changed for this product”). Everything else follows the website’s look.`
+              : 'This product looks like the rest of the website. Change anything below to give it its own look.'}
+          </span>
+          {canWrite && ownCount > 0 && (
+            <button type="button" className="font-semibold underline" onClick={backToSiteTheme}>
+              Use the website’s look again
+            </button>
+          )}
+        </div>
+      )}
+
       {/* ---------- body ---------- */}
       <div className="flex min-h-0 flex-1">
-        <aside className="w-[360px] shrink-0 overflow-y-auto border-r border-line bg-[#f7faf5] dark:bg-[#18231d]" aria-label="Theme settings">
+        <aside className="w-[360px] shrink-0 overflow-y-auto border-r border-line bg-[#f7faf5] dark:bg-[#18231d]" aria-label="Colours and fonts">
           <fieldset disabled={!canWrite} className="contents">
-            <Section title="Presets" defaultOpen>
-              <p className="mb-2 text-xs text-muted">Sets light and dark colours in one click. You can undo it.</p>
+            <Section title="Ready-made looks" defaultOpen>
+              <p className="mb-2 text-xs text-muted">Changes all light and dark colours in one click. You can undo it.</p>
               <div className="grid grid-cols-2 gap-2">
                 {PRESETS.map((p) => (
                   <button
@@ -395,7 +498,7 @@ function Builder({ canWrite }) {
                     className="flex items-center gap-2 rounded-xl border border-line bg-surface p-2 text-left text-xs font-medium hover:bg-sage"
                     onClick={() => {
                       commit((t) => ({ ...t, light: p.theme.light, dark: p.theme.dark }));
-                      toast.success(`“${p.name}” applied — Undo to go back`);
+                      toast.success(`“${p.name}” applied. Click Undo (↶) to go back.`);
                     }}
                   >
                     <span className="flex shrink-0" aria-hidden="true">
@@ -410,7 +513,7 @@ function Builder({ canWrite }) {
             </Section>
 
             <div className="sticky top-0 z-10 border-b border-line bg-[#f7faf5] px-4 py-3 dark:bg-[#18231d]">
-              <div className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1" role="group" aria-label="Colour set">
+              <div className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1" role="group" aria-label="Light or dark colours">
                 {['light', 'dark'].map((m) => (
                   <button
                     key={m}
@@ -424,7 +527,7 @@ function Builder({ canWrite }) {
                   </button>
                 ))}
               </div>
-              <p className="mt-1.5 text-center text-[11px] text-muted">Editing the {mode} set · the preview shows {mode} mode</p>
+              <p className="mt-1.5 text-center text-[11px] text-muted">You are changing the {mode} colours. The preview shows the {mode} version.</p>
             </div>
 
             {GROUP_ORDER.map((group) => {
@@ -440,7 +543,8 @@ function Builder({ canWrite }) {
                         label={fields[k]?.label || k}
                         help={fields[k]?.help}
                         value={colors[k]}
-                        dflt={D[mode][k]}
+                        dflt={base[mode][k]}
+                        product={!!productId}
                         warning={contrastWarning(colors, k, fields)}
                         error={errors[`theme.${mode}.${k}`]}
                         onChange={(v) => setColor(k, v)}
@@ -454,33 +558,36 @@ function Builder({ canWrite }) {
               <Section title="Colours" defaultOpen>
                 <div className="grid gap-2.5">
                   {COLOR_KEYS.map((k) => (
-                    <ColorRow key={`${mode}.${k}`} id={`${mode}.${k}`} label={k} value={colors[k]} dflt={D[mode][k]} warning={contrastWarning(colors, k, {})} onChange={(v) => setColor(k, v)} />
+                    <ColorRow key={`${mode}.${k}`} id={`${mode}.${k}`} label={k} value={colors[k]} dflt={base[mode][k]} product={!!productId} warning={contrastWarning(colors, k, {})} onChange={(v) => setColor(k, v)} />
                   ))}
                 </div>
               </Section>
             )}
 
-            <Section title="Typography" defaultOpen>
-              <FontPicker id="tb-font" label="Body font" value={theme.fontFamily} onChange={(v) => setField('fontFamily', v, true)} error={errors['theme.fontFamily']} />
-              <FontPicker id="tb-hfont" label="Heading font" value={theme.headingFont} allowSame onChange={(v) => setField('headingFont', v, true)} error={errors['theme.headingFont']} />
-              <Slider id="tb-size" label="Base text size" unit="px" min={13} max={18} step={1} value={theme.fontSize} dflt={D.fontSize} onChange={(v) => setField('fontSize', v, true)} />
+            <Section title="Text & fonts" defaultOpen>
+              <FontPicker id="tb-font" label="Font for normal text" value={theme.fontFamily} onChange={(v) => setField('fontFamily', v, true)} error={errors['theme.fontFamily']} />
+              {productId && <ProductMark on={theme.fontFamily !== base.fontFamily} onReset={() => setField('fontFamily', base.fontFamily)} />}
+              <FontPicker id="tb-hfont" label="Font for headings" value={theme.headingFont} allowSame onChange={(v) => setField('headingFont', v, true)} error={errors['theme.headingFont']} />
+              {productId && <ProductMark on={theme.headingFont !== base.headingFont} onReset={() => setField('headingFont', base.headingFont)} />}
+              <Slider id="tb-size" label="Normal text size" unit="px" min={13} max={18} step={1} value={theme.fontSize} dflt={base.fontSize} product={!!productId} onChange={(v) => setField('fontSize', v, true)} />
               <label className="label mt-3" htmlFor="tb-weight">
-                Heading weight
+                How bold headings are
                 <select id="tb-weight" className="input" value={theme.headingWeight} onChange={(e) => setField('headingWeight', Number(e.target.value))}>
                   {WEIGHTS.map((w) => (
                     <option key={w} value={w}>
                       {w}
-                      {w === D.headingWeight ? ' (default)' : ''}
+                      {w === D.headingWeight ? ' (standard)' : w <= 400 ? ' (normal)' : w >= 700 ? ' (bold)' : ''}
                     </option>
                   ))}
                 </select>
               </label>
+              {productId && <ProductMark on={theme.headingWeight !== base.headingWeight} onReset={() => setField('headingWeight', base.headingWeight)} />}
             </Section>
 
-            <Section title="Shape & depth" defaultOpen>
-              <Slider id="tb-radius" label="Card corner radius" unit="px" min={0} max={40} step={1} value={theme.radius} dflt={D.radius} onChange={(v) => setField('radius', v, true)} />
+            <Section title="Corners & shadows" defaultOpen>
+              <Slider id="tb-radius" label="Corner roundness of boxes" unit="px" min={0} max={40} step={1} value={theme.radius} dflt={base.radius} product={!!productId} onChange={(v) => setField('radius', v, true)} />
               <div className="mt-3">
-                <span className="text-[13px] font-semibold">Button shape</span>
+                <span className="text-[13px] font-semibold">Shape of buttons</span>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   {BUTTON_SHAPES.map((s) => (
                     <button
@@ -495,7 +602,7 @@ function Builder({ canWrite }) {
                     </button>
                   ))}
                   <label className="ml-auto flex items-center gap-1 text-xs text-muted">
-                    Custom
+                    Your own
                     <input
                       type="number"
                       min={0}
@@ -507,20 +614,23 @@ function Builder({ canWrite }) {
                     px
                   </label>
                 </div>
+                {productId && <ProductMark on={theme.buttonRadius !== base.buttonRadius} onReset={() => setField('buttonRadius', base.buttonRadius)} />}
               </div>
               <div className="mt-3">
-                <span className="text-[13px] font-semibold">Shadows</span>
+                <span className="text-[13px] font-semibold">Depth / shadow</span>
                 <div className="mt-1 grid grid-cols-3 gap-1 rounded-full border border-line bg-surface p-1">
                   {['none', 'soft', 'strong'].map((s) => (
                     <button key={s} type="button" aria-pressed={theme.shadow === s} onClick={() => setField('shadow', s)} className={cx('rounded-full px-2 py-1 text-xs font-medium capitalize', theme.shadow === s ? 'bg-[#202522] text-white dark:bg-lime dark:text-on-lime' : 'hover:bg-sage')}>
-                      {s}
+                      {SHADOW_LABELS[s]}
                     </button>
                   ))}
                 </div>
+                {productId && <ProductMark on={theme.shadow !== base.shadow} onReset={() => setField('shadow', base.shadow)} />}
               </div>
             </Section>
 
-            <Section title="Visitors" defaultOpen>
+            {!productId && (
+            <Section title="Light or dark for visitors" defaultOpen>
               <label className="label" htmlFor="tb-mode">
                 Default colour mode for new visitors
                 <select id="tb-mode" className="input" value={theme.defaultMode} onChange={(e) => setField('defaultMode', e.target.value)}>
@@ -529,26 +639,27 @@ function Builder({ canWrite }) {
                   <option value="system">Follow the visitor’s device</option>
                 </select>
               </label>
-              <p className="mt-1 text-xs text-muted">Visitors can still switch with the moon/sun button; their choice is remembered.</p>
+              <p className="mt-1 text-xs text-muted">Visitors can still switch with the moon or sun button at the top. Their choice is remembered.</p>
             </Section>
+            )}
           </fieldset>
         </aside>
 
-        <main className="relative min-w-0 flex-1 overflow-auto" aria-label="Preview">
+        <main className="relative min-w-0 flex-1 overflow-auto" aria-label="Preview of your website">
           <div className="mx-auto h-full transition-[max-width] duration-300" style={{ maxWidth: dev.width ? dev.width : '100%', padding: dev.width ? '16px 0' : 0 }}>
             <div className={cx('relative h-full overflow-hidden bg-white', dev.width && 'rounded-xl border border-line shadow-xl')}>
               <iframe
                 key={`${page}:${frameKey}`}
                 ref={frame}
                 src={`${page}${page.includes('?') ? '&' : '?'}themePreview=1`}
-                title="Theme preview"
+                title="Preview of your website"
                 className="h-full w-full border-0"
                 onLoad={onFrameLoad}
               />
             </div>
           </div>
           <button type="button" className="btn btn-secondary btn-sm absolute bottom-3 right-3 shadow-lg" onClick={() => setFrameKey((k) => k + 1)}>
-            ⟳ Reload preview
+            ⟳ Refresh preview
           </button>
         </main>
       </div>
@@ -564,9 +675,9 @@ function contrastWarning(colors, key, fields) {
   for (const [fg, bg, min] of CONTRAST_PAIRS) {
     if (key !== fg && key !== bg) continue;
     const r = contrast(colors[fg], colors[bg]);
-    if (r != null && r < min) out.push(`${r.toFixed(1)}:1 between ${(fields[fg]?.label || fg).toLowerCase()} and ${(fields[bg]?.label || bg).toLowerCase()} (needs ${min}:1)`);
+    if (r != null && r < min) out.push(`${(fields[fg]?.label || fg).toLowerCase()} and ${(fields[bg]?.label || bg).toLowerCase()} are too alike (score ${r.toFixed(1)}, needs ${min})`);
   }
-  return out.length ? `Low contrast: ${out.join('; ')}` : '';
+  return out.length ? `Hard to read: ${out.join('; ')}` : '';
 }
 
 /* ---------- pieces ---------- */
@@ -584,7 +695,20 @@ function Section({ title, defaultOpen, children }) {
   );
 }
 
-function ColorRow({ id, label, help, value, dflt, warning, error, onChange }) {
+/** Product mode: shows that a value differs from the website theme, with a one-click way back. */
+function ProductMark({ on, onReset }) {
+  if (!on) return null;
+  return (
+    <p className="mt-1 flex items-center gap-2 text-[11px] font-semibold text-[#4d6b12] dark:text-[#cbe88a]">
+      <span className="rounded-full bg-[#e8f5c8] px-1.5 py-0.5 dark:bg-[#2c3b1d]">Changed for this product</span>
+      <button type="button" className="underline" onClick={onReset}>
+        Use the website’s look
+      </button>
+    </p>
+  );
+}
+
+function ColorRow({ id, label, help, value, dflt, warning, error, onChange, product }) {
   const [text, setText] = useState(value);
   const [bad, setBad] = useState('');
   useEffect(() => {
@@ -597,7 +721,7 @@ function ColorRow({ id, label, help, value, dflt, warning, error, onChange }) {
       <div className="flex items-center gap-2">
         <input
           type="color"
-          aria-label={`${label} colour picker`}
+          aria-label={`Pick a colour for ${label}`}
           className="h-8 w-9 shrink-0 cursor-pointer rounded-lg border border-line bg-transparent p-0.5"
           value={value.slice(0, 7)}
           onChange={(e) => onChange(e.target.value + value.slice(7))}
@@ -624,7 +748,7 @@ function ColorRow({ id, label, help, value, dflt, warning, error, onChange }) {
             if (HEX.test(v)) {
               setBad('');
               onChange(v.toLowerCase());
-            } else setBad('Use #rrggbb or #rrggbbaa');
+            } else setBad('Use a colour code like #d7f969');
           }}
           onBlur={() => {
             if (bad) {
@@ -636,13 +760,16 @@ function ColorRow({ id, label, help, value, dflt, warning, error, onChange }) {
         <button
           type="button"
           className={cx('grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm hover:bg-sage', !changed && 'invisible')}
-          aria-label={`Reset ${label} to default (${dflt})`}
-          title={`Reset to default (${dflt})`}
+          aria-label={product ? `Use the website colour for ${label} (${dflt})` : `Go back to the standard colour for ${label} (${dflt})`}
+          title={product ? `Use the website colour (${dflt})` : `Go back to the standard colour (${dflt})`}
           onClick={() => onChange(dflt)}
         >
           ↺
         </button>
       </div>
+      {product && changed && (
+        <p className="ml-11 mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#4d6b12] dark:text-[#cbe88a]">Changed for this product</p>
+      )}
       {(bad || error) && <p className="ml-11 mt-0.5 text-[11px] text-[#b42318]">{bad || error}</p>}
     </div>
   );
@@ -673,13 +800,13 @@ function FontPicker({ id, label, value, onChange, allowSame, error }) {
             }
           }}
         >
-          {allowSame && <option value="">Same as body</option>}
+          {allowSame && <option value="">Same as normal text</option>}
           {FONTS.map((f) => (
             <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>
               {f.label}
             </option>
           ))}
-          <option value="__custom">Custom font stack…</option>
+          <option value="__custom">Type a font name…</option>
         </select>
       </label>
       {sel === '__custom' && (
@@ -688,14 +815,14 @@ function FontPicker({ id, label, value, onChange, allowSame, error }) {
             className={cx('input mt-1.5 font-mono text-xs', invalid && '!border-[#b42318]')}
             value={text}
             placeholder="'My Font', Arial, sans-serif"
-            aria-label={`${label} — custom font stack`}
+            aria-label={`${label}: font name`}
             onChange={(e) => {
               setText(e.target.value);
               if (e.target.value.trim() && safeFont(e.target.value)) onChange(e.target.value.trim());
             }}
           />
           <p className={cx('mt-0.5 text-[11px]', invalid ? 'text-[#b42318]' : 'text-muted')}>
-            {invalid ? 'Only letters, numbers, spaces, quotes, commas, dots and hyphens.' : 'Font must be installed on the visitor’s device or loaded by the site; list fallbacks after it.'}
+            {invalid ? 'Use only letters, numbers, spaces, quotes, commas, dots and dashes.' : 'The font must be on the visitor’s device. Add back-up fonts after a comma, for example: Inter, Arial.'}
           </p>
         </>
       )}
@@ -704,7 +831,7 @@ function FontPicker({ id, label, value, onChange, allowSame, error }) {
   );
 }
 
-function Slider({ id, label, unit, min, max, step, value, dflt, onChange }) {
+function Slider({ id, label, unit, min, max, step, value, dflt, onChange, product }) {
   return (
     <div className="mt-3">
       <div className="flex items-center justify-between text-[13px]">
@@ -715,13 +842,14 @@ function Slider({ id, label, unit, min, max, step, value, dflt, onChange }) {
           {value}
           {unit}
           {value !== dflt && (
-            <button type="button" className="rounded-full px-1 hover:bg-sage" aria-label={`Reset ${label}`} title={`Reset to ${dflt}${unit}`} onClick={() => onChange(dflt)}>
+            <button type="button" className="rounded-full px-1 hover:bg-sage" aria-label={product ? `Use the website’s setting for ${label}` : `Go back to the standard ${label.toLowerCase()}`} title={product ? `Use the website’s setting (${dflt}${unit})` : `Go back to the standard (${dflt}${unit})`} onClick={() => onChange(dflt)}>
               ↺
             </button>
           )}
         </span>
       </div>
       <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[#78952a]" />
+      {product && value !== dflt && <p className="text-[10px] font-semibold uppercase tracking-wide text-[#4d6b12] dark:text-[#cbe88a]">Changed for this product</p>}
     </div>
   );
 }
@@ -741,41 +869,41 @@ function JsonModal({ theme, canWrite, onClose, onImport }) {
   const doImport = () => {
     try {
       const parsed = JSON.parse(text);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected a theme object');
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('This text is not a colours & fonts backup. Paste the whole backup text.');
       const src = parsed.theme && typeof parsed.theme === 'object' ? parsed.theme : parsed;
-      if (!src.light && !src.dark && !src.fontFamily) throw new Error('This does not look like a theme export (no light/dark colours).');
+      if (!src.light && !src.dark && !src.fontFamily) throw new Error('This text is not a colours & fonts backup. It has no light or dark colours.');
       onImport(normalizeTheme(src));
       onClose();
     } catch (e) {
-      setErr(e.message || 'Invalid JSON');
+      setErr(e instanceof SyntaxError ? 'This text is not complete or was changed. Copy the whole backup text again and paste it here.' : e.message || 'This backup could not be read.');
     }
   };
   return (
-    <Modal title="Export / import theme" onClose={onClose}>
-      <h3 className="text-sm font-semibold">Export</h3>
-      <p className="mb-2 text-xs text-muted">Copy or download the current (unsaved) theme to reuse it on another site.</p>
-      <textarea readOnly className="input h-40 font-mono text-xs" value={json} aria-label="Theme JSON" onFocus={(e) => e.target.select()} />
+    <Modal title="Back up / restore colours & fonts (copy-paste text)" onClose={onClose}>
+      <h3 className="text-sm font-semibold">Back up</h3>
+      <p className="mb-2 text-xs text-muted">This text holds all your current colours and fonts, including changes not saved yet. Copy it or download it to keep it safe, or to use it on another website.</p>
+      <textarea readOnly className="input h-40 font-mono text-xs" value={json} aria-label="Backup text" onFocus={(e) => e.target.select()} />
       <div className="mt-2 flex gap-2">
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigator.clipboard?.writeText(json)}>
           Copy
         </button>
         <button type="button" className="btn btn-secondary btn-sm" onClick={download}>
-          Download .json
+          Download as a file
         </button>
       </div>
       {canWrite && (
         <>
-          <h3 className="mt-6 text-sm font-semibold">Import</h3>
-          <p className="mb-2 text-xs text-muted">Paste a theme JSON. Invalid colours are replaced by defaults. You can undo the import, and nothing is saved until you click Save theme.</p>
+          <h3 className="mt-6 text-sm font-semibold">Restore</h3>
+          <p className="mb-2 text-xs text-muted">Paste backup text you copied before. Any colour that can’t be read uses the standard colour. You can undo this, and nothing is saved until you click Save.</p>
           <textarea
             className="input h-32 font-mono text-xs"
             value={text}
-            aria-label="Theme JSON to import"
+            aria-label="Backup text to restore"
             onChange={(e) => {
               setText(e.target.value);
               setErr('');
             }}
-            placeholder='{ "light": { "lime": "#d7f969", … }, "dark": { … } }'
+            placeholder="Paste the backup text here"
           />
           {err && (
             <p role="alert" className="mt-1 text-xs text-[#b42318]">
@@ -784,7 +912,7 @@ function JsonModal({ theme, canWrite, onClose, onImport }) {
           )}
           <div className="mt-2 flex justify-end">
             <button type="button" className="btn btn-primary btn-sm" disabled={!text.trim()} onClick={doImport}>
-              Import theme
+              Restore
             </button>
           </div>
         </>

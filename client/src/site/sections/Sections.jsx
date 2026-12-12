@@ -59,7 +59,7 @@ function HomeHero({ data: d }) {
         </div>
       </Reveal>
       {image ? (
-        <Reveal delay={0.12} className="lg:-rotate-1 lg:transition-transform lg:hover:rotate-0">
+        <Reveal delay={0.12} className="sec-media lg:-rotate-1 lg:transition-transform lg:hover:rotate-0">
           <IpadFrame
             src={image}
             alt={d.imageAlt || (fallback ? `${fallback.name} interface` : '')}
@@ -69,7 +69,7 @@ function HomeHero({ data: d }) {
           />
         </Reveal>
       ) : (
-        <ImageSlot path={['image']} className="aspect-[4/3] rounded-[24px]" />
+        <ImageSlot path={['image']} className="sec-media aspect-[4/3] rounded-[24px]" />
       )}
     </section>
   );
@@ -109,11 +109,11 @@ export function HeroSection({ data: d, product }) {
         </div>
       </Reveal>
       {d.image ? (
-        <Reveal delay={0.1}>
+        <Reveal delay={0.1} className="sec-media">
           <IpadFrame src={d.image} alt={d.imageAlt || `${product?.name || ''} screenshot`} eager imgProps={mbImg(['image'])} />
         </Reveal>
       ) : (
-        showSlot && <ImageSlot path={['image']} className="aspect-[4/3] rounded-[24px]" />
+        showSlot && <ImageSlot path={['image']} className="sec-media aspect-[4/3] rounded-[24px]" />
       )}
     </section>
   );
@@ -167,11 +167,11 @@ function TextImage({ data: d }) {
           )}
         </Reveal>
         {d.image ? (
-          <Reveal delay={0.08} className={cx(!right && 'lg:order-1')}>
+          <Reveal delay={0.08} className={cx('sec-media', !right && 'lg:order-1')}>
             <Img src={d.image} alt={d.imageAlt || ''} className="w-full rounded-3xl border border-white shadow-[var(--shadow-float)]" {...mbImg(['image'])} />
           </Reveal>
         ) : (
-          preview && <ImageSlot path={['image']} className={cx('aspect-[4/3] rounded-3xl', !right && 'lg:order-1')} />
+          preview && <ImageSlot path={['image']} className={cx('sec-media aspect-[4/3] rounded-3xl', !right && 'lg:order-1')} />
         )}
       </div>
     </Section>
@@ -231,7 +231,9 @@ function VideoSection({ data: d }) {
     <Section>
       <H d={d} overline="Video demonstration" />
       <div className="mx-auto max-w-5xl">
-        <VideoPlayer url={d.videoUrl} poster={d.poster} caption={d.caption} transcript={d.transcript} title={d.heading} />
+        <div className="sec-media">
+          <VideoPlayer url={d.videoUrl} poster={d.poster} caption={d.caption} transcript={d.transcript} title={d.heading} />
+        </div>
       </div>
     </Section>
   );
@@ -258,7 +260,7 @@ function InteractiveDemo({ data: d }) {
           <p className="mt-3 text-[12px]">Demonstration content · sample data only</p>
         </div>
         {firstImg && (
-          <Link to={`/demo/${demo.slug}`} className="block overflow-hidden rounded-2xl border border-[#ffffff25]" aria-label={`Open ${demo.title}`}>
+          <Link to={`/demo/${demo.slug}`} className="sec-media block overflow-hidden rounded-2xl border border-[#ffffff25]" aria-label={`Open ${demo.title}`}>
             <Img src={firstImg} alt="" className="aspect-[16/10] w-full object-cover object-top" />
           </Link>
         )}
@@ -467,8 +469,15 @@ export const SECTION_COMPONENTS = {
 
 /* ---------- renderer ---------- */
 
-/** "productMarquee" → "Product marquee" (toolbar label for sections without a name). */
-const typeName = (t = '') => String(t).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase());
+/** Plain names for the editor toolbar (same wording as the admin "Add section" gallery). */
+const TYPE_NAMES = {
+  hero: 'Top banner', richText: 'Text', textImage: 'Text with picture', image: 'Picture', banner: 'Picture banner', gallery: 'Picture gallery', cards: 'Cards', logos: 'Logo row', video: 'Video',
+  featuresGrid: 'Feature cards', benefits: 'Benefits', workflow: 'Steps', stats: 'Numbers', table: 'Table', specs: 'Details list', quote: 'Quote', faq: 'Questions & answers', cta: 'Call to action banner',
+  leadForm: 'Contact form', spacer: 'Space or line', productGrid: 'Product list', productMarquee: 'Moving logo strip', categoryGrid: 'Category list', solutionGrid: 'Industry list', demoGrid: 'Demo list',
+  integrationGrid: 'Integration list', testimonialGrid: 'Customer quotes', caseStudyGrid: 'Customer stories', resourceGrid: 'Latest articles', ecosystem: 'Overview band', showcase: 'Product spotlight',
+  interactiveDemo: 'Demo tour', integrations: "This product's integrations", pricing: "This product's prices", testimonials: "This product's customer quotes", module: 'Ready-made list or form',
+};
+const typeName = (t = '') => TYPE_NAMES[t] || String(t).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (c) => c.toUpperCase());
 
 function EditorBar({ i, n, hidden, label }) {
   return (
@@ -477,6 +486,11 @@ function EditorBar({ i, n, hidden, label }) {
         Section {i + 1}
         {label ? ` · ${label}` : ''}
       </span>
+      {n > 1 && (
+        <button type="button" data-act="drag" className="mb-drag" title="Hold and drag to move this section to another place on the page" aria-label={`Drag section ${i + 1} to move it`}>
+          <span aria-hidden="true">⠿</span> Drag
+        </button>
+      )}
       <button type="button" data-act="up" disabled={i === 0}>
         Move up
       </button>

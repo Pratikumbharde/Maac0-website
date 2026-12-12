@@ -15,12 +15,12 @@ export default function UsersPage() {
   const [tab, setTab] = useState('users');
   return (
     <Guard perm="users:read">
-      <Seo title="Users & roles" noindex />
-      <PageHeader title="Users & roles" description="Admin accounts and role-based permissions. Permissions are enforced by the backend." />
+      <Seo title="Team members" noindex />
+      <PageHeader title="Team members" description="Who can sign in to this admin, and what each person is allowed to see and change." />
       <Tabs
         tabs={[
-          { key: 'users', label: 'Users' },
-          { key: 'roles', label: 'Roles & permissions' },
+          { key: 'users', label: 'People' },
+          { key: 'roles', label: 'Access levels' },
         ]}
         active={tab}
         onChange={setTab}
@@ -46,11 +46,11 @@ function UsersTab() {
   const roleName = (r) => (r && typeof r === 'object' ? r.name : roleList.find((x) => x._id === r)?.name) || '—';
 
   const remove = async (u) => {
-    const ok = await confirm({ title: 'Delete user?', message: `${u.name} (${u.email}) will lose access immediately.`, confirmLabel: 'Delete', danger: true });
+    const ok = await confirm({ title: 'Remove this team member?', message: `${u.name} (${u.email}) will not be able to sign in any more.`, confirmLabel: 'Delete', danger: true });
     if (!ok) return;
     try {
       await api.del(`/admin/users/${u._id}`);
-      toast.success('User deleted');
+      toast.success('Team member removed');
       users.reload();
       options.refresh();
     } catch (e) {
@@ -67,20 +67,20 @@ function UsersTab() {
     <>
       {canWrite && (
         <div className="mb-4 flex justify-end">
-          <Button onClick={() => setEditing({})}>+ Invite user</Button>
+          <Button onClick={() => setEditing({})}>+ Add a team member</Button>
         </div>
       )}
       {list.length === 0 ? (
-        <EmptyState title="No users" />
+        <EmptyState title="No team members yet" />
       ) : (
         <TableCard>
           <thead>
             <tr>
               <th>Name</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Last sign-in</th>
-              <th className="text-right">Actions</th>
+              <th>Access level</th>
+              <th>Can sign in?</th>
+              <th>Last signed in</th>
+              <th className="text-right">Options</th>
             </tr>
           </thead>
           <tbody>
@@ -93,7 +93,7 @@ function UsersTab() {
                 </td>
                 <td>{roleName(u.role)}</td>
                 <td>
-                  <StatusBadge status={u.active === false ? 'archived' : 'published'} label={u.active === false ? 'Disabled' : 'Active'} />
+                  <StatusBadge status={u.active === false ? 'archived' : 'published'} label={u.active === false ? 'Switched off' : 'Yes'} />
                 </td>
                 <td className="text-muted">{u.lastLoginAt ? timeAgo(u.lastLoginAt) : 'Never'}</td>
                 <td className="text-right whitespace-nowrap">
@@ -104,7 +104,7 @@ function UsersTab() {
                       </button>
                       {u._id !== me?._id && (
                         <button className="btn btn-ghost btn-sm text-[#b42318]" onClick={() => remove(u)}>
-                          Delete
+                          Remove
                         </button>
                       )}
                     </>
@@ -144,19 +144,19 @@ function UserForm({ user, roles, isSelf, onClose, onSaved }) {
 
   const fields = [
     { name: 'name', label: 'Full name', type: 'text', full: true },
-    { name: 'email', label: 'Email', type: 'email', full: true },
-    { name: 'password', label: isNew ? 'Initial password' : 'New password', type: 'password', full: true, hint: isNew ? 'At least 10 characters. Share it securely and ask the user to change it.' : 'Leave blank to keep the current password.' },
-    { name: 'role', label: 'Role', type: 'select', options: roles.map((r) => ({ value: r._id, label: r.name })), empty: '— Select role —', full: true, disabled: isSelf, hint: isSelf ? 'You cannot change your own role.' : undefined },
-    { name: 'active', label: 'Account active', type: 'toggle', hint: 'Disabled users cannot sign in.', disabled: isSelf },
+    { name: 'email', label: 'Email address', type: 'email', full: true, hint: 'They use this to sign in.' },
+    { name: 'password', label: isNew ? 'First password' : 'New password', type: 'password', full: true, hint: isNew ? 'At least 10 characters. Give it to them in person or by phone, and ask them to change it after signing in.' : 'Leave empty to keep their current password.' },
+    { name: 'role', label: 'Access level', type: 'select', options: roles.map((r) => ({ value: r._id, label: r.name })), empty: '— Choose an access level —', full: true, disabled: isSelf, hint: isSelf ? 'You can’t change your own access level.' : 'Decides what this person can see and change.' },
+    { name: 'active', label: 'Allowed to sign in', type: 'toggle', hint: 'Switch off to stop this person signing in, without deleting them.', disabled: isSelf },
   ];
 
   const submit = async (e) => {
     e.preventDefault();
     const errs = {};
-    if (!form.name.trim()) errs.name = 'Required';
-    if (!form.email.trim()) errs.email = 'Required';
-    if (!form.role) errs.role = 'Select a role';
-    if ((isNew || form.password) && form.password.length < 10) errs.password = 'At least 10 characters';
+    if (!form.name.trim()) errs.name = 'Please enter a name';
+    if (!form.email.trim()) errs.email = 'Please enter an email address';
+    if (!form.role) errs.role = 'Please choose an access level';
+    if ((isNew || form.password) && form.password.length < 10) errs.password = 'Use at least 10 characters';
     if (Object.keys(errs).length) return setErrors(errs);
     setSaving(true);
     setErrors({});
@@ -165,7 +165,7 @@ function UserForm({ user, roles, isSelf, onClose, onSaved }) {
       if (form.password) payload.password = form.password;
       if (isNew) await api.post('/admin/users', payload);
       else await api.put(`/admin/users/${user._id}`, payload);
-      toast.success(isNew ? 'User created' : 'User updated');
+      toast.success(isNew ? 'Team member added' : 'Changes saved');
       onSaved();
     } catch (err) {
       onAuthErr(err);
@@ -176,7 +176,7 @@ function UserForm({ user, roles, isSelf, onClose, onSaved }) {
   };
 
   return (
-    <Modal title={isNew ? 'Invite user' : `Edit ${user.name}`} onClose={onClose} size="sm">
+    <Modal title={isNew ? 'Add a team member' : `Edit ${user.name}`} onClose={onClose} size="sm">
       <form onSubmit={submit} className="grid gap-4" noValidate>
         <FormFields fields={fields} value={form} onChange={setForm} errors={errors} />
         <div className="flex justify-end gap-2">
@@ -184,7 +184,7 @@ function UserForm({ user, roles, isSelf, onClose, onSaved }) {
             Cancel
           </Button>
           <Button type="submit" loading={saving}>
-            {isNew ? 'Create user' : 'Save'}
+            {isNew ? 'Add team member' : 'Save'}
           </Button>
         </div>
       </form>
@@ -204,11 +204,11 @@ function RolesTab() {
   const [editing, setEditing] = useState(null);
 
   const remove = async (r) => {
-    const ok = await confirm({ title: 'Delete role?', message: `Users must be moved off “${r.name}” before it can be deleted.`, confirmLabel: 'Delete', danger: true });
+    const ok = await confirm({ title: 'Delete this access level?', message: `First give everyone who has “${r.name}” a different access level. Then it can be deleted.`, confirmLabel: 'Delete', danger: true });
     if (!ok) return;
     try {
       await api.del(`/admin/roles/${r._id}`);
-      toast.success('Role deleted');
+      toast.success('Access level deleted');
       roles.reload();
     } catch (e) {
       onAuthErr(e);
@@ -225,7 +225,7 @@ function RolesTab() {
     <>
       {canWrite && (
         <div className="mb-4 flex justify-end">
-          <Button onClick={() => setEditing({ key: '', name: '', description: '', permissions: [] })}>+ New role</Button>
+          <Button onClick={() => setEditing({ key: '', name: '', description: '', permissions: [] })}>+ Add an access level</Button>
         </div>
       )}
       <ul className="grid gap-3 md:grid-cols-2">
@@ -234,16 +234,15 @@ function RolesTab() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="text-lg font-semibold">{r.name}</h3>
-                <code className="text-xs text-muted">{r.key}</code>
               </div>
-              {r.system && <span className="rounded-full bg-sage px-2.5 py-0.5 text-[11px] font-semibold">System role</span>}
+              {r.system && <span className="rounded-full bg-sage px-2.5 py-0.5 text-[11px] font-semibold">Built in</span>}
             </div>
             {r.description && <p className="text-sm text-muted">{r.description}</p>}
-            <p className="text-xs">{r.permissions?.includes('*') ? 'Full access to everything' : `${r.permissions?.length || 0} permissions`}</p>
+            <p className="text-xs">{r.permissions?.includes('*') ? 'Full access to everything' : `Allowed ${r.permissions?.length || 0} things`}</p>
             {canWrite && (
               <div className="mt-auto flex gap-2 pt-2">
                 <button className="btn btn-secondary btn-sm" onClick={() => setEditing(r)}>
-                  {r.key === 'super_admin' ? 'View' : 'Edit permissions'}
+                  {r.key === 'super_admin' ? 'View' : 'Change what it allows'}
                 </button>
                 {!r.system && (
                   <button className="btn btn-ghost btn-sm text-[#b42318]" onClick={() => remove(r)}>
@@ -318,7 +317,7 @@ function RoleForm({ role, resources, onClose, onSaved }) {
       const payload = { key: form.key, name: form.name, description: form.description, permissions: form.permissions };
       if (isNew) await api.post('/admin/roles', payload);
       else await api.put(`/admin/roles/${role._id}`, payload);
-      toast.success('Role saved');
+      toast.success('Access level saved');
       onSaved();
     } catch (err) {
       onAuthErr(err);
@@ -329,12 +328,12 @@ function RoleForm({ role, resources, onClose, onSaved }) {
   };
 
   return (
-    <Modal title={isNew ? 'New role' : `Role: ${role.name}`} onClose={onClose} size="lg">
+    <Modal title={isNew ? 'New access level' : `Access level: ${role.name}`} onClose={onClose} size="lg">
       <form onSubmit={submit} className="grid gap-5">
         <FormFields
           fields={[
-            { name: 'name', label: 'Role name', type: 'text', disabled: locked },
-            { name: 'key', label: 'Key', type: 'text', hint: 'Lowercase letters, numbers and underscores.', disabled: locked || role.system },
+            { name: 'name', label: 'Name', type: 'text', disabled: locked, placeholder: 'For example: Marketing team' },
+            { name: 'key', label: 'Short code', type: 'text', hint: 'Filled in for you from the name. Small letters, numbers and _ only.', disabled: locked || role.system },
             { name: 'description', label: 'Description', type: 'textarea', rows: 2, disabled: locked },
           ]}
           value={form}
@@ -342,23 +341,23 @@ function RoleForm({ role, resources, onClose, onSaved }) {
           errors={errors}
         />
         {locked ? (
-          <p className="rounded-xl bg-sage p-3 text-sm">The Super Admin role always has full access. Its permissions cannot be changed.</p>
+          <p className="rounded-xl bg-sage p-3 text-sm">Super Admins can always see and change everything. This can’t be changed.</p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-line">
             <table className="w-full min-w-[420px] text-sm">
               <thead className="bg-sage/60 text-xs tracking-wide text-muted uppercase">
                 <tr>
-                  <th className="px-3 py-2 text-left">Area</th>
+                  <th className="px-3 py-2 text-left">Part of the admin</th>
                   {['read', 'write'].map((s) => (
                     <th key={s} className="px-3 py-2 text-center">
-                      <span className="block">{s === 'read' ? 'View' : 'Edit'}</span>
+                      <span className="block">{s === 'read' ? 'Can see' : 'Can change'}</span>
                       <span className="flex justify-center gap-1 text-[10px] normal-case">
                         <button type="button" className="underline" onClick={() => setColumn(s, true)}>
-                          all
+                          tick all
                         </button>
                         /
                         <button type="button" className="underline" onClick={() => setColumn(s, false)}>
-                          none
+                          untick all
                         </button>
                       </span>
                     </th>
@@ -398,7 +397,7 @@ function RoleForm({ role, resources, onClose, onSaved }) {
           </Button>
           {!locked && (
             <Button type="submit" loading={saving}>
-              Save role
+              Save access level
             </Button>
           )}
         </div>

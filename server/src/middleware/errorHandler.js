@@ -14,26 +14,32 @@ export const errorHandler = (err, req, res, next) => {
 
   if (err instanceof ZodError) {
     status = 400;
-    message = 'Validation failed';
+    message = 'Please check the highlighted fields.';
     errors = err.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
   } else if (err.name === 'ValidationError') {
     status = 400;
     errors = Object.values(err.errors).map((e) => ({ path: e.path, message: e.message }));
   } else if (err.name === 'CastError') {
     status = 400;
-    message = `Invalid ${err.path}`;
+    message = 'Something in this form is not valid. Please check it and try again.';
   } else if (err.code === 11000) {
     status = 409;
-    message = `Duplicate value for ${Object.keys(err.keyValue || {}).join(', ') || 'unique field'}`;
+    const key = Object.keys(err.keyValue || {})[0] || '';
+    message = /slug|path/.test(key)
+      ? 'This web address is already used. Please choose another one.'
+      : key === 'email'
+        ? 'This email address is already used.'
+        : 'This is already used by another item. Please choose a different value.';
   } else if (err instanceof multer.MulterError) {
     status = 400;
   } else if (err.type === 'entity.too.large') {
     status = 413;
+    message = 'This is too large to save. Please use a smaller file or less text.';
   }
 
   if (status >= 500) {
     console.error(err);
-    if (env.isProd) message = 'Server error';
+    if (env.isProd) message = 'Something went wrong on our side. Please try again in a moment.';
   }
   res.status(status).json({ message, ...(errors && { errors }), ...(err.details && { details: err.details }) });
 };

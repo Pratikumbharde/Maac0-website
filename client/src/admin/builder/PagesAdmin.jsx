@@ -38,8 +38,8 @@ export function pageTree(pages = []) {
 /** Validate a page address; returns an error message or ''. */
 export function pathProblem(path, pages, selfId) {
   if (!path || path === '/') return 'Choose an address for the page.';
-  if (!/^(\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/.test(path)) return 'Use lowercase letters, numbers and hyphens.';
-  if (RESERVED.test(path)) return 'This address is reserved by the system.';
+  if (!/^(\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/.test(path)) return 'Use only small letters, numbers and dashes (-). No spaces.';
+  if (RESERVED.test(path)) return 'This address is used by the admin itself. Please choose another.';
   if (path.length > 200) return 'The address is too long.';
   const clash = pages.find((p) => p.path === path && p._id !== selfId);
   if (clash) return `The address ${path} is already used by “${clash.title}”.`;
@@ -87,7 +87,7 @@ function PagesList() {
     setBusy(p._id);
     try {
       const copy = await api.post(`/admin/builder/pages/${p._id}/duplicate`);
-      toast.success(`Copied to ${copy.path} (hidden from visitors)`);
+      toast.success(`Copy made at ${copy.path}. It is hidden (draft) until you make it live.`);
       list.reload();
     } catch (e) {
       onAuthErr(e);
@@ -98,7 +98,7 @@ function PagesList() {
   };
 
   const remove = async (p) => {
-    const ok = await confirm({ title: 'Delete page?', message: `“${p.title}” (${p.path}) and its sections will be permanently deleted. This cannot be undone.`, confirmLabel: 'Delete page', danger: true });
+    const ok = await confirm({ title: 'Delete this page?', message: `“${p.title}” (${p.path}) and everything on it will be deleted for good. You can’t undo this.`, confirmLabel: 'Delete page', danger: true });
     if (!ok) return;
     setBusy(p._id);
     try {
@@ -119,26 +119,26 @@ function PagesList() {
       <PageHeader
         overline="Website"
         title="Pages"
-        description="Every page of the website, arranged by address. Edit any page — including the home page and directory pages — in the visual editor."
+        description="Every page of your website, listed by web address. Click Edit to change any page, including the home page, in the visual editor."
         actions={
           canWrite && (
             <Button onClick={() => setWizard(true)}>
-              + New page
+              + Add a page
             </Button>
           )
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <input className="input max-w-xs" type="search" placeholder="Search pages…" aria-label="Search pages" value={q} onChange={(e) => setQ(e.target.value)} />
-        {list.data && <span className="text-xs text-muted">{pages.length} pages</span>}
+        {list.data && <span className="text-xs text-muted">{pages.length} pages in total</span>}
       </div>
       {list.error ? (
         <AdminError error={list.error} onRetry={list.reload} />
       ) : !list.data ? (
         <LoadingBlock />
       ) : rows.length === 0 ? (
-        <EmptyState title={q ? 'No matches' : 'No pages yet'} action={canWrite && !q && <Button size="sm" onClick={() => setWizard(true)}>Create the first page</Button>}>
-          {q ? 'Try a different search.' : 'Create pages like About, Careers or Privacy policy.'}
+        <EmptyState title={q ? 'No pages match' : 'No pages yet'} action={canWrite && !q && <Button size="sm" onClick={() => setWizard(true)}>Add the first page</Button>}>
+          {q ? 'Try different words.' : 'Add pages like About us, Careers or Privacy policy.'}
         </EmptyState>
       ) : (
         <div className={cx('card overflow-hidden p-0', list.loading && 'opacity-60')}>
@@ -164,21 +164,21 @@ function PagesList() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {p.system && <span className="rounded-full bg-[#dbe9f7] px-2.5 py-0.5 text-[11px] font-semibold text-[#1f3b57]">Built-in</span>}
-                    <StatusBadge status={p.status || 'draft'} label={p.status === 'published' ? 'Published' : p.status === 'archived' ? 'Archived' : 'Draft'} />
-                    {p.seo?.noindex && <span className="rounded-full bg-[#f3ecd6] px-2.5 py-0.5 text-[11px] font-semibold text-[#5a4716]">Hidden from search</span>}
+                    {p.system && <span className="rounded-full bg-[#dbe9f7] px-2.5 py-0.5 text-[11px] font-semibold text-[#1f3b57]" title="A standard page of the website. It can be edited but not deleted.">Built in</span>}
+                    <StatusBadge status={p.status || 'draft'} label={p.status === 'published' ? 'Live on the website' : p.status === 'archived' ? 'Archived (hidden)' : 'Hidden (draft)'} />
+                    {p.seo?.noindex && <span className="rounded-full bg-[#f3ecd6] px-2.5 py-0.5 text-[11px] font-semibold text-[#5a4716]">Hidden from Google</span>}
                     <span className="hidden text-xs text-muted md:inline">{timeAgo(p.updatedAt)}</span>
                   </div>
                   <div className="flex shrink-0 gap-1">
                     <Link to={`/admin/builder/Page/${p._id}`} className="btn btn-secondary btn-sm" aria-label={`Edit ${p.title} in the visual editor`}>
                       {canWrite ? 'Edit' : 'Open'}
                     </Link>
-                    <a href={viewUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm" aria-label={`View ${p.title} on the site`}>
-                      View ↗
+                    <a href={viewUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm" aria-label={`See ${p.title} on the website`}>
+                      {p.status === 'published' ? 'See it ↗' : 'Preview ↗'}
                     </a>
                     {canWrite && (
-                      <button className="btn btn-ghost btn-sm" disabled={busy === p._id} onClick={() => duplicate(p)} aria-label={`Duplicate ${p.title}`}>
-                        Duplicate
+                      <button className="btn btn-ghost btn-sm" disabled={busy === p._id} onClick={() => duplicate(p)} aria-label={`Make a copy of ${p.title}`}>
+                        Make a copy
                       </button>
                     )}
                     {canWrite && !p.system && (
@@ -238,21 +238,21 @@ function NewPageWizard({ pages, onClose, onCreated }) {
     try {
       const tpl = PAGE_TEMPLATES.find((t) => t.key === template) || PAGE_TEMPLATES[0];
       const page = await api.post('/admin/builder/pages', { title: title.trim(), path, status: 'draft', sections: tpl.build(title.trim()) });
-      toast.success('Page created — it stays hidden until you publish it');
+      toast.success('Page added. Visitors can’t see it until you make it live.');
       onCreated(page);
     } catch (e) {
       onAuthErr(e);
-      setServerError(e.errors?.length ? e.errors.map((x) => `${x.path}: ${x.message}`).join('; ') : e.message);
+      setServerError(e.errors?.length ? e.errors.map((x) => x.message).join(' ') : e.message);
       if (e.status === 409) setStep(2);
     } finally {
       setSaving(false);
     }
   };
 
-  const steps = ['Name', 'Address', 'Starting layout'];
+  const steps = ['Name', 'Web address', 'Starting layout'];
   return (
     <Modal
-      title="New page"
+      title="Add a page"
       onClose={onClose}
       size="lg"
       footer={
@@ -268,7 +268,7 @@ function NewPageWizard({ pages, onClose, onCreated }) {
             </Button>
           ) : (
             <Button onClick={create} loading={saving}>
-              Create page
+              Add page
             </Button>
           )}
         </>
@@ -291,7 +291,7 @@ function NewPageWizard({ pages, onClose, onCreated }) {
           <label className="label" htmlFor="np-title">
             <span>Page title</span>
           </label>
-          <input id="np-title" className="input" value={title} maxLength={200} autoFocus placeholder="e.g. About us" onChange={(e) => setTitle(e.target.value)} />
+          <input id="np-title" className="input" value={title} maxLength={200} autoFocus placeholder="For example: About us" onChange={(e) => setTitle(e.target.value)} />
           <small className="text-xs text-muted">Shown in the browser tab and as the page heading. You can change it later.</small>
         </form>
       )}
@@ -302,7 +302,7 @@ function NewPageWizard({ pages, onClose, onCreated }) {
               <span>Put this page under</span>
             </label>
             <select id="np-parent" className="input" value={parent} onChange={(e) => setParent(e.target.value)}>
-              <option value="">Top level</option>
+              <option value="">Nothing (a main page)</option>
               {parents.map(({ page, depth }) => (
                 <option key={page._id} value={page.path}>
                   {'  '.repeat(depth)}
@@ -313,7 +313,7 @@ function NewPageWizard({ pages, onClose, onCreated }) {
           </div>
           <div className="grid gap-1.5">
             <label className="label" htmlFor="np-slug">
-              <span>Address (last part)</span>
+              <span>Web address (last part)</span>
             </label>
             <div className="flex items-center gap-1">
               <span className="text-sm text-muted">{parent || ''}/</span>
@@ -331,7 +331,7 @@ function NewPageWizard({ pages, onClose, onCreated }) {
               />
             </div>
             <p id="np-slug-help" className="text-sm">
-              Will be at <code className="rounded bg-sage px-1.5 py-0.5">{path}</code>
+              Visitors will find it at <code className="rounded bg-sage px-1.5 py-0.5">{path}</code>
             </p>
             {problem && (
               <small className="text-xs text-[#b42318]" role="alert">

@@ -80,6 +80,34 @@ export function normalizeTheme(theme) {
   };
 }
 
+/** Keys a product page may override (everything except the site-wide default colour mode). */
+export const OVERRIDE_KEYS = ['fontFamily', 'headingFont', 'fontSize', 'headingWeight', 'radius', 'buttonRadius', 'shadow'];
+
+/** Website theme + a product's overrides → complete validated theme. No overrides = the website theme unchanged. */
+export function mergeThemeOverrides(base, overrides) {
+  const b = normalizeTheme(base);
+  if (!isObj(overrides)) return b;
+  const out = { ...b, light: { ...b.light }, dark: { ...b.dark } };
+  for (const m of ['light', 'dark']) if (isObj(overrides[m])) Object.assign(out[m], overrides[m]);
+  for (const k of OVERRIDE_KEYS) if (overrides[k] !== undefined && overrides[k] !== null) out[k] = overrides[k];
+  return normalizeTheme(out);
+}
+
+/** Only the values of `theme` that differ from `base` (what a product stores). Empty object = no own theme. */
+export function themeOverrides(theme, base) {
+  const t = normalizeTheme(theme);
+  const b = normalizeTheme(base);
+  const out = {};
+  for (const m of ['light', 'dark']) {
+    const diff = Object.fromEntries(COLOR_KEYS.filter((k) => t[m][k] !== b[m][k]).map((k) => [k, t[m][k]]));
+    if (Object.keys(diff).length) out[m] = diff;
+  }
+  for (const k of OVERRIDE_KEYS) if (t[k] !== b[k]) out[k] = t[k];
+  return out;
+}
+
+export const hasOverrides = (o) => isObj(o) && Object.keys(o).some((k) => (isObj(o[k]) ? Object.keys(o[k]).length > 0 : o[k] !== undefined && o[k] !== null));
+
 const alpha = (hex, a) => (hex.length === 7 ? hex + a : hex);
 
 function colorDecls(c, isLight) {

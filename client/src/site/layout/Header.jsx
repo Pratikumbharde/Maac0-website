@@ -56,7 +56,7 @@ function ProductsMega({ onNavigate }) {
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="overline">Product ecosystem</span>
+          <span className="overline">{t('headerProductsTitle')}</span>
           <p className="text-[14px] text-muted">
             {megaProducts.length} product{megaProducts.length === 1 ? '' : 's'} across {groups.length} categor{groups.length === 1 ? 'y' : 'ies'}
           </p>
@@ -87,20 +87,20 @@ function ProductsMega({ onNavigate }) {
           ))}
         </div>
       ) : (
-        <p className="text-muted">Products will appear here once published.</p>
+        <p className="text-muted">{t('headerProductsEmpty')}</p>
       )}
     </div>
   );
 }
 
 function SolutionsMega({ onNavigate }) {
-  const { solutions } = useSite();
+  const { solutions, t } = useSite();
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <span className="overline">Industry solutions</span>
+        <span className="overline">{t('headerSolutionsTitle')}</span>
         <ButtonLink to="/solutions" size="sm" onClick={onNavigate}>
-          All solutions →
+          {t('headerAllSolutions')} →
         </ButtonLink>
       </div>
       {solutions.length ? (
@@ -118,7 +118,7 @@ function SolutionsMega({ onNavigate }) {
           ))}
         </div>
       ) : (
-        <p className="text-muted">Industry solutions will appear here once published.</p>
+        <p className="text-muted">{t('headerSolutionsEmpty')}</p>
       )}
     </div>
   );
@@ -140,7 +140,7 @@ function ChildrenMega({ item, onNavigate }) {
 const hasPanel = (item) => (item.mega && item.mega !== 'none') || item.children?.length > 0;
 
 export default function Header() {
-  const { header, headerCta, settings, siteName, dark, toggleDark: toggleTheme } = useSite();
+  const { header, headerCta, headerContact, settings, siteName, dark, toggleDark: toggleTheme, t } = useSite();
   const [openIdx, setOpenIdx] = useState(-1);
   const [mobile, setMobile] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -216,14 +216,16 @@ export default function Header() {
 
           <div className="ml-auto flex items-center gap-1.5">
             <button type="button" className="btn btn-secondary btn-sm !px-3" onClick={() => setSearchOpen(true)} aria-label="Search (Ctrl+K)">
-              ⌕<span className="hidden xl:inline"> Search</span>
+              ⌕<span className="hidden xl:inline"> {t('search')}</span>
             </button>
             <button type="button" className="btn btn-secondary btn-sm !px-3" onClick={toggleTheme} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} aria-pressed={dark}>
               {dark ? '☀' : '☾'}
             </button>
-            <ButtonLink to="/contact" variant="ghost" size="sm" className="hidden md:inline-flex">
-              Contact
-            </ButtonLink>
+            {headerContact && (
+              <ButtonLink to={headerContact.url} variant="ghost" size="sm" className="hidden md:inline-flex">
+                {headerContact.label}
+              </ButtonLink>
+            )}
             {headerCta?.label && (
               <ButtonLink to={headerCta.url || '/contact'} size="sm" className="hidden sm:inline-flex">
                 {headerCta.label}
@@ -278,9 +280,11 @@ export default function Header() {
                 </li>
               ))}
               <li className="flex flex-wrap gap-2 pt-3">
-                <ButtonLink to="/contact" variant="secondary" size="sm">
-                  Contact
-                </ButtonLink>
+                {headerContact && (
+                  <ButtonLink to={headerContact.url} variant="secondary" size="sm">
+                    {headerContact.label}
+                  </ButtonLink>
+                )}
                 {headerCta?.label && (
                   <ButtonLink to={headerCta.url || '/contact'} size="sm">
                     {headerCta.label}

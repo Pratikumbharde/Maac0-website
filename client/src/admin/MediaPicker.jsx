@@ -61,7 +61,7 @@ export function UploadZone({ folder = '', onUploaded, compact }) {
             <div className="h-2 overflow-hidden rounded-full bg-sage">
               <div className="h-full bg-lime-strong transition-[width]" style={{ width: `${progress}%` }} />
             </div>
-            {progress === 100 && <p className="mt-2 text-xs text-muted">Optimizing images…</p>}
+            {progress === 100 && <p className="mt-2 text-xs text-muted">Making pictures smaller and faster…</p>}
           </div>
         ) : (
           <>
@@ -69,16 +69,16 @@ export function UploadZone({ folder = '', onUploaded, compact }) {
               ↑
             </span>
             <p className="text-sm">
-              <strong>Drag & drop images</strong> or{' '}
+              <strong>Drag pictures here</strong> or{' '}
               <button type="button" className="font-semibold text-moss underline" disabled={disabled} onClick={() => inputRef.current?.click()}>
                 browse
               </button>
             </p>
-            <p className="text-xs text-muted">JPG, PNG, WebP, GIF, AVIF, SVG · up to 8 MB each · up to 20 at once. Images are converted to optimized WebP.</p>
-            {disabled && <p className="text-xs text-muted">You do not have permission to upload media.</p>}
+            <p className="text-xs text-muted">Most picture types work (JPG, PNG, WebP, GIF, AVIF, SVG). Up to 8 MB each, 20 at a time. Pictures are made smaller automatically.</p>
+            {disabled && <p className="text-xs text-muted">Your account is not allowed to upload pictures.</p>}
           </>
         )}
-        <input ref={inputRef} type="file" multiple accept={ACCEPTED_IMAGES.join(',')} className="sr-only" aria-label="Choose images to upload" onChange={(e) => handle(e.target.files)} disabled={disabled} />
+        <input ref={inputRef} type="file" multiple accept={ACCEPTED_IMAGES.join(',')} className="sr-only" aria-label="Choose pictures to upload" onChange={(e) => handle(e.target.files)} disabled={disabled} />
       </div>
       {errors.length > 0 && (
         <ul className="mt-2 space-y-1 text-xs text-[#b42318]" role="alert">
@@ -102,11 +102,11 @@ export function MediaPicker({ onSelect, onClose, kind = 'image' }) {
   const folders = useApi('/admin/media/folders');
 
   return (
-    <Modal title="Choose media" onClose={onClose} size="xl">
+    <Modal title="Choose a picture" onClose={onClose} size="xl">
       <Tabs
         tabs={[
-          { key: 'library', label: 'Media library' },
-          { key: 'upload', label: 'Upload new' },
+          { key: 'library', label: 'Pictures & files' },
+          { key: 'upload', label: 'Upload a new one' },
         ]}
         active={tab}
         onChange={setTab}
@@ -125,7 +125,7 @@ export function MediaPicker({ onSelect, onClose, kind = 'image' }) {
       ) : (
         <>
           <div className="mb-4 flex flex-wrap gap-2">
-            <input className="input max-w-xs" placeholder="Search by name or alt text" aria-label="Search media" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+            <input className="input max-w-xs" placeholder="Search by name or description" aria-label="Search pictures" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
             <select className="input max-w-[200px]" aria-label="Folder" value={folder} onChange={(e) => { setFolder(e.target.value); setPage(1); }}>
               <option value="">All folders</option>
               {(folders.data?.folders || []).map((f) => (
@@ -140,8 +140,8 @@ export function MediaPicker({ onSelect, onClose, kind = 'image' }) {
           ) : !list.data ? (
             <LoadingBlock />
           ) : list.data.items.length === 0 ? (
-            <EmptyState title="No media found" action={<Button size="sm" onClick={() => setTab('upload')}>Upload images</Button>}>
-              Upload images to use them across the site.
+            <EmptyState title="No pictures found" action={<Button size="sm" onClick={() => setTab('upload')}>Upload pictures</Button>}>
+              Upload pictures to use them on your website.
             </EmptyState>
           ) : (
             <>

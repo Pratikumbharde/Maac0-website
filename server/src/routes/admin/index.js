@@ -42,6 +42,26 @@ r.post('/products/:id/duplicate', requirePermission('products:write'), async (re
   res.status(201).json(copy);
 });
 
+// Products: own look (theme builder → "Theme for: <product>"). Stores only the overrides of the website theme;
+// `{ theme: null }` or an empty object clears them so the page follows the website theme again.
+r.put('/products/:id/theme', requirePermission('products:write'), async (req, res) => {
+  const parsed = V.productThemeSchema.parse(req.body?.theme ?? null) || {};
+  const theme = {};
+  for (const mode of ['light', 'dark']) if (parsed[mode] && Object.keys(parsed[mode]).length) theme[mode] = parsed[mode];
+  for (const k of ['fontFamily', 'headingFont', 'fontSize', 'headingWeight', 'radius', 'buttonRadius', 'shadow']) {
+    if (parsed[k] === undefined || (k === 'fontFamily' && !parsed[k])) continue;
+    theme[k] = parsed[k];
+  }
+  const doc = await M.Product.findById(req.params.id);
+  if (!doc) throw new HttpError(404, 'Not found');
+  const has = Object.keys(theme).length > 0;
+  doc.set('theme', has ? theme : undefined);
+  doc.markModified('theme');
+  await doc.save();
+  await audit(req, 'update', 'products', doc._id, `${doc.name} (look: ${has ? 'own theme' : 'website theme'})`);
+  res.json({ _id: doc._id, name: doc.name, slug: doc.slug, status: doc.status, theme: has ? theme : null });
+});
+
 const deleteSections = (ownerType) => (doc) =>
   Promise.all([
     M.Section.deleteMany({ ownerType, owner: doc._id }),

@@ -5,6 +5,36 @@ import { RESOURCE_TYPES } from '../models/content.js';
 import { LEAD_TYPES, LEAD_STATUSES } from '../models/ops.js';
 import { COLOR_KEYS } from '../lib/siteDefaults.js';
 
+// Plain-language wording for Zod's built-in messages (admin users are not technical).
+// Messages written on a specific rule below still win over these.
+z.config({
+  customError: (iss) => {
+    const n = iss.maximum ?? iss.minimum;
+    switch (iss.code) {
+      case 'invalid_type':
+        return iss.input === undefined || iss.input === null || iss.input === '' ? 'Please fill this in.' : 'This value is not valid. Please check it.';
+      case 'too_small':
+        if (iss.origin === 'string') return Number(n) <= 1 ? 'Please fill this in.' : `Please write at least ${n} characters.`;
+        if (iss.origin === 'array') return Number(n) <= 1 ? 'Please add at least one.' : `Please add at least ${n}.`;
+        return `Please use ${n} or more.`;
+      case 'too_big':
+        if (iss.origin === 'string') return `Please keep this under ${n} characters.`;
+        if (iss.origin === 'array') return `You can add up to ${n}.`;
+        return `Please use ${n} or less.`;
+      case 'invalid_value':
+        return 'Please choose one of the options.';
+      case 'invalid_format':
+        if (iss.format === 'email') return 'Please enter a valid email address, like name@company.com.';
+        if (iss.format === 'url') return 'Please enter a full link starting with https://';
+        return 'This is not in the right format. Please check it.';
+      case 'unrecognized_keys':
+        return 'This contains a setting that is not allowed.';
+      default:
+        return undefined; // fall back to Zod's own message
+    }
+  },
+});
+
 // ---------- primitives ----------
 const str = (max = 500) => z.string().trim().max(max);
 const text = (max = 20000) => z.string().max(max);
@@ -13,11 +43,11 @@ export const url = z
   .string()
   .trim()
   .max(2000)
-  .refine((v) => v === '' || /^(https?:\/\/|\/(?!\/)|#|mailto:|tel:)/i.test(v), 'Must be a relative path or http(s) URL');
-const id = z.string().refine((v) => mongoose.isValidObjectId(v), 'Invalid id');
+  .refine((v) => v === '' || /^(https?:\/\/|\/(?!\/)|#|mailto:|tel:)/i.test(v), 'Enter a full link starting with https://, or a page on this website starting with /');
+const id = z.string().refine((v) => mongoose.isValidObjectId(v), 'Please choose an item from the list');
 const optId = z.union([id, z.literal(''), z.null()]).transform((v) => (v ? v : null));
 const ids = z.array(id).max(200);
-const slug = z.string().trim().toLowerCase().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and hyphens');
+const slug = z.string().trim().toLowerCase().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use only small letters, numbers and dashes (no spaces)');
 const status = z.enum(['draft', 'published', 'archived']);
 const link = z.object({ label: str(80).optional().default(''), url: url.optional().default('') });
 const seo = z
@@ -82,7 +112,7 @@ export const demoSchema = z.object({
   videoUrl: url.optional(),
   poster: url.optional(),
   transcript: text().optional(),
-  sandboxUrl: url.refine((v) => v === '' || /^https:\/\//.test(v) || /^http:\/\/localhost/.test(v), 'Sandbox must use https').optional(),
+  sandboxUrl: url.refine((v) => v === '' || /^https:\/\//.test(v) || /^http:\/\/localhost/.test(v), 'The demo website link must start with https://').optional(),
   steps: z.array(demoStep).max(50).optional(),
   duration: str(30).optional(),
   featured: z.boolean().optional(),
@@ -171,8 +201,8 @@ export const pagePath = z
   .toLowerCase()
   .max(200)
   .transform((p) => '/' + p.replace(/^\/+|\/+$/g, ''))
-  .refine((p) => p === '/' || /^(\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/.test(p), 'Use lowercase letters, numbers and hyphens, separated by /')
-  .refine((p) => !/^\/(admin|api|uploads|assets|images|__preview)(\/|$)/.test(p), 'This address is reserved');
+  .refine((p) => p === '/' || /^(\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/.test(p), 'Use only small letters, numbers and dashes, with / between parts')
+  .refine((p) => !/^\/(admin|api|uploads|assets|images|__preview)(\/|$)/.test(p), 'This address is used by the system. Please choose another one.');
 export const pageSchema = z.object({
   title: str(200).min(1),
   slug: slug.optional(),
@@ -203,8 +233,8 @@ export const blogPostSchema = z.object({
   seo: seo.optional(),
 });
 
-const navLabel = str(80).min(1, 'Enter a label');
-const navUrl = url.refine((v) => v !== '', 'Enter an address');
+const navLabel = str(80).min(1, 'Enter the text to show');
+const navUrl = url.refine((v) => v !== '', 'Enter a link');
 const navChild = z.object({ label: navLabel, url: navUrl, description: str(200).optional().default('') });
 export const navigationSchema = z.object({
   header: z
@@ -218,13 +248,33 @@ export const navigationSchema = z.object({
     )
     .max(12),
   headerCta: link.optional(),
+  /** The plain “Contact” button beside the highlighted button. Missing = shown, “Contact”, /contact. */
+  headerContact: z.object({ show: z.boolean().optional().default(true), label: str(80).optional().default(''), url: url.optional().default('') }).optional(),
   footer: z.array(z.object({ title: str(80), links: z.array(z.object({ label: navLabel, url: navUrl })).max(30) })).max(8),
 });
 
-const hex = z.string().trim().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Use a hex colour like #d7f969 (or #d7f96980 with transparency)');
+const hex = z.string().trim().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Use a colour code like #d7f969 (add two more characters, e.g. #d7f96980, to make it see-through)');
 const fontStack = z.string().trim().max(200).regex(/^[\w\s'",.\-]*$/, 'Letters, spaces, quotes and commas only');
 /** Theme colours: only known keys, each a hex value. */
 const colorSet = z.partialRecord(z.enum(COLOR_KEYS), hex);
+/**
+ * A product's own look: only the values that differ from the website theme, same rules as the site theme.
+ * No defaultMode (light/dark default stays site-wide). `null` or `{}` = use the website theme.
+ */
+export const productThemeSchema = z
+  .object({
+    light: colorSet,
+    dark: colorSet,
+    fontFamily: fontStack,
+    headingFont: z.union([fontStack, z.literal('')]),
+    fontSize: z.coerce.number().min(12).max(20),
+    headingWeight: z.coerce.number().int().min(300).max(900),
+    radius: z.coerce.number().min(0).max(40),
+    buttonRadius: z.coerce.number().min(0).max(999),
+    shadow: z.enum(['none', 'soft', 'strong']),
+  })
+  .partial()
+  .nullable();
 
 export const settingsSchema = z
   .object({
@@ -280,13 +330,13 @@ export const settingsSchema = z
 
 export const mediaUpdateSchema = z.object({ alt: str(300).optional(), folder: str(60).optional() });
 export const mediaVideoSchema = z.object({
-  url: url.refine((v) => /^https?:\/\//.test(v), 'Video URL must be absolute'),
+  url: url.refine((v) => /^https?:\/\//.test(v), 'The video link must be a full web address, starting with https://'),
   alt: str(300).optional(),
   folder: str(60).optional(),
 });
 
 // ---------- users & roles ----------
-const password = z.string().min(10, 'At least 10 characters').max(200);
+const password = z.string().min(10, 'Use at least 10 characters').max(200);
 export const userCreateSchema = z.object({
   name: str(120).min(1),
   email: z.string().trim().toLowerCase().email(),
@@ -312,7 +362,7 @@ export const leadPublicSchema = z.object({
     .string()
     .trim()
     .max(30)
-    .regex(/^[+()\d\s-]*$/, 'Invalid phone number')
+    .regex(/^[+()\d\s-]*$/, 'Please enter a valid phone number')
     .optional()
     .default(''),
   company: str(160).optional().default(''),
@@ -341,6 +391,11 @@ const style = z
     align: z.enum(['left', 'center']).optional(),
     spacing: z.enum(['compact', 'normal', 'spacious']).optional(),
     anchor: z.string().trim().max(60).regex(/^[a-z0-9-]*$/, 'Lowercase letters, numbers and hyphens').optional(),
+    buttonSize: z.enum(['small', 'medium', 'large']).optional(),
+    imageSize: z.coerce.number({ message: 'Picture size must be a number' }).int('Picture size must be a whole number').min(25, 'Picture size must be 25–100 %').max(100, 'Picture size must be 25–100 %').optional(),
+    imageCorners: z.enum(['square', 'rounded', 'round']).optional(),
+    textSize: z.enum(['small', 'normal', 'large']).optional(),
+    contentWidth: z.enum(['narrow', 'normal', 'wide', 'full']).optional(),
   })
   .partial()
   .optional();

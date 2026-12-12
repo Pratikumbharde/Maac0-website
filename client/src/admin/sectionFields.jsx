@@ -1,39 +1,107 @@
 /** Field configs per section type — mirrors server `sectionDataSchemas` (+ `builderSchemas`). */
 import { IconButton } from './ui';
 
-const heading = { name: 'heading', label: 'Heading', type: 'text', max: 200 };
-const intro = { name: 'intro', label: 'Intro (paragraph under the heading)', type: 'textarea', rows: 2, max: 1000 };
-const eyebrow = { name: 'eyebrow', label: 'Eyebrow (small label above heading)', type: 'text', max: 120 };
+const heading = { name: 'heading', label: 'Title', type: 'text', max: 200 };
+const intro = { name: 'intro', label: 'Text under the title', type: 'textarea', rows: 2, max: 1000 };
+const eyebrow = { name: 'eyebrow', label: 'Small label above the title', type: 'text', max: 120 };
 const body = (rows = 3, max = 1000) => ({ name: 'body', label: 'Text', type: 'textarea', rows, max });
 const titleDesc = [
   { name: 'title', label: 'Title', type: 'text' },
-  { name: 'description', label: 'Description', type: 'textarea', rows: 2 },
+  { name: 'description', label: 'Text', type: 'textarea', rows: 2 },
 ];
-const button = (name = 'cta', label = 'Button') => ({ name, label, type: 'link', hint: 'Leave the label empty to hide the button.' });
-const limit = (def = 6) => ({ name: 'limit', label: 'How many to show', type: 'number', hint: `1–48. Default ${def}.` });
+const button = (name = 'cta', label = 'Button') => ({ name, label, type: 'link', hint: 'Leave the button text empty to hide the button.' });
+const limit = (def = 6) => ({ name: 'limit', label: 'How many to show', type: 'number', hint: `A number from 1 to 48. If empty, ${def} are shown.` });
 
 export const MODULE_OPTIONS = [
-  { value: 'productDirectory', label: 'Product directory with search and filters' },
-  { value: 'demoCenter', label: 'Demo center with filters' },
-  { value: 'solutionList', label: 'Industry solutions list' },
-  { value: 'integrationDirectory', label: 'Integration directory with filters' },
-  { value: 'pricingTable', label: 'Pricing plans by product' },
-  { value: 'resourceLibrary', label: 'Resource library with filters' },
-  { value: 'caseStudyList', label: 'Case study list' },
-  { value: 'contactForm', label: 'Contact form with enquiry types' },
+  { value: 'productDirectory', label: 'Product finder with search and filters' },
+  { value: 'demoCenter', label: 'All demos, with filters' },
+  { value: 'solutionList', label: 'List of industries' },
+  { value: 'integrationDirectory', label: 'All integrations, with filters' },
+  { value: 'pricingTable', label: 'Price plans for each product' },
+  { value: 'resourceLibrary', label: 'All articles, with filters' },
+  { value: 'caseStudyList', label: 'List of customer stories' },
+  { value: 'contactForm', label: 'Contact form with a choice of topics' },
 ];
 
 const LEAD_TYPES = [
-  { value: 'general', label: 'General enquiry' },
-  { value: 'sales', label: 'Sales' },
+  { value: 'general', label: 'General question' },
+  { value: 'sales', label: 'Sales question' },
   { value: 'demo', label: 'Demo request' },
-  { value: 'support', label: 'Support' },
+  { value: 'support', label: 'Help / support' },
   { value: 'partnership', label: 'Partnership' },
 ];
 
 /* ---------- Appearance (data.style) shared by every section ---------- */
+
+/** Row of choice buttons; the first one ("Default") clears the option. */
+function Choice({ id, value, onChange, disabled, options, empty = 'Default' }) {
+  const all = [{ value: undefined, label: empty }, ...options];
+  return (
+    <div aria-labelledby={id} role="group" className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1">
+      {all.map((o) => {
+        const on = (value || undefined) === o.value;
+        return (
+          <button
+            key={o.label}
+            type="button"
+            aria-pressed={on}
+            disabled={disabled}
+            onClick={() => onChange(o.value)}
+            className={`min-h-[32px] flex-1 rounded-lg px-2.5 py-1 text-[13px] font-medium whitespace-nowrap transition ${on ? 'bg-[#202522] text-white dark:bg-lime dark:text-on-lime' : 'hover:bg-sage'} disabled:opacity-50`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+const choice = (name, label, options, hint, extra = {}) => ({
+  name,
+  label,
+  hint,
+  type: 'custom',
+  full: true,
+  ...extra,
+  render: ({ value, onChange, disabled, id }) => <Choice id={id} value={value} onChange={onChange} disabled={disabled} options={options} />,
+});
+
+/** Picture size slider, 25–100 % in steps of 5. Unset = the normal size. */
+function SizeSlider({ id, value, onChange, disabled }) {
+  const n = Number(value);
+  const set = Number.isFinite(n) && value !== '' && value != null;
+  return (
+    <div className="flex items-center gap-3">
+      <input
+        aria-labelledby={id}
+        type="range"
+        min={25}
+        max={100}
+        step={5}
+        value={set ? n : 100}
+        disabled={disabled}
+        aria-valuetext={set ? `${n} percent` : 'Normal size'}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="h-2 min-w-0 flex-1 cursor-pointer accent-[#426851]"
+      />
+      <span className="w-[74px] shrink-0 text-right text-[13px] font-semibold tabular-nums">{set ? `${n} %` : 'Normal'}</span>
+      <button type="button" className="btn btn-ghost btn-sm shrink-0" disabled={disabled || !set} onClick={() => onChange(undefined)}>
+        Reset
+      </button>
+    </div>
+  );
+}
+
+/** Section types whose main picture (or video) can be resized; `true` = all of them except the hero's "simple" layout. */
+const MEDIA_TYPES = new Set(['hero', 'textImage', 'image', 'video', 'interactiveDemo', 'showcase']);
+/** Types where "Picture corners" also makes sense (pictures in a grid). */
+const CORNER_TYPES = new Set([...MEDIA_TYPES, 'gallery']);
+/** Types that never show buttons. */
+const NO_BUTTONS = new Set(['spacer', 'table', 'quote', 'logos', 'stats', 'specs', 'faq', 'benefits', 'workflow', 'featuresGrid', 'richText', 'gallery', 'video', 'image', 'testimonials', 'productMarquee']);
+const notSimpleHero = (v) => v?.variant !== 'simple';
+
 export const APPEARANCE_FIELDS = [
-  { type: 'heading', label: 'Appearance' },
+  { type: 'heading', label: 'Appearance', hint: 'How this section looks. “Default” keeps the normal look.' },
   {
     name: 'style.tone',
     label: 'Background',
@@ -49,17 +117,35 @@ export const APPEARANCE_FIELDS = [
   { name: 'style.align', label: 'Text alignment', type: 'select', empty: 'Default', options: [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Centered' }] },
   {
     name: 'style.spacing',
-    label: 'Spacing',
+    label: 'Space above and below',
     type: 'select',
     empty: 'Default',
     options: [
-      { value: 'compact', label: 'Compact' },
+      { value: 'compact', label: 'Less' },
       { value: 'normal', label: 'Normal' },
-      { value: 'spacious', label: 'Spacious' },
+      { value: 'spacious', label: 'More' },
     ],
   },
-  { name: 'style.anchor', label: 'Anchor name', type: 'text', placeholder: 'e.g. pricing', hint: 'Lets links jump here with #anchor-name. Lowercase letters, numbers and hyphens.' },
+  choice('style.contentWidth', 'Section width', [{ value: 'narrow', label: 'Narrow' }, { value: 'normal', label: 'Medium' }, { value: 'wide', label: 'Page width' }, { value: 'full', label: 'Edge to edge' }], 'Narrow is easy to read. Page width is how sections normally look. Edge to edge fills the whole screen.'),
+  choice('style.textSize', 'Text size', [{ value: 'small', label: 'Small' }, { value: 'normal', label: 'Normal' }, { value: 'large', label: 'Large' }], 'Makes the headings and text in this section smaller or bigger.'),
+  { ...choice('style.buttonSize', 'Button size', [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }], 'Size of the buttons in this section.'), only: (t) => !NO_BUTTONS.has(t) },
+  {
+    name: 'style.imageSize',
+    label: 'Picture size',
+    type: 'custom',
+    full: true,
+    hint: 'How wide the main picture is in its space. Tip: in the preview, select the section and drag the round handle on the picture’s corner. On small phones pictures always use the full width.',
+    render: ({ value, onChange, disabled, id }) => <SizeSlider id={id} value={value} onChange={onChange} disabled={disabled} />,
+    only: (t) => MEDIA_TYPES.has(t),
+    showIf: notSimpleHero,
+  },
+  { ...choice('style.imageCorners', 'Picture corners', [{ value: 'square', label: 'Square' }, { value: 'rounded', label: 'Rounded' }, { value: 'round', label: 'Very round' }], 'Shape of the picture corners.'), only: (t) => CORNER_TYPES.has(t), showIf: notSimpleHero },
+  { name: 'style.anchor', label: 'Link name for this section', type: 'text', placeholder: 'e.g. pricing', hint: 'Lets a link or menu item jump straight to this section, e.g. a link to “#pricing”. Use lowercase letters, numbers and hyphens only.' },
 ];
+
+/** The Appearance fields that apply to a section type (fields with `only` are filtered; `only` itself is dropped). */
+export const appearanceFor = (type) =>
+  APPEARANCE_FIELDS.filter((f) => !f.only || f.only(type)).map(({ only, ...f }) => f); // eslint-disable-line no-unused-vars
 
 /* ---------- Table grid editor (columns + rows) ---------- */
 function TableGrid({ value, onChange, disabled }) {
@@ -87,7 +173,7 @@ function TableGrid({ value, onChange, disabled }) {
               {pad(columns).map((c, j) => (
                 <th key={j} className="min-w-[120px] align-bottom">
                   <div className="flex items-center gap-1">
-                    <input className="input font-semibold" aria-label={`Column ${j + 1} heading`} placeholder={`Column ${j + 1}`} value={c} disabled={disabled} onChange={(e) => set({ columns: pad(columns).map((x, k) => (k === j ? e.target.value : x)) })} />
+                    <input className="input font-semibold" aria-label={`Column ${j + 1} title`} placeholder={`Column ${j + 1}`} value={c} disabled={disabled} onChange={(e) => set({ columns: pad(columns).map((x, k) => (k === j ? e.target.value : x)) })} />
                     <IconButton label={`Remove column ${j + 1}`} disabled={disabled || width <= 1} onClick={() => delCol(j)}>
                       ×
                     </IconButton>
@@ -137,96 +223,98 @@ const gridType = (label, icon, description, def, extra = {}) => ({
   label,
   icon,
   description,
-  fields: [heading, limit(def), button('cta', 'Button below the grid')],
+  fields: [heading, limit(def), button('cta', 'Button under the list')],
   defaults: { heading: label, limit: def },
   ...extra,
 });
 
 const BASE_TYPES = {
   hero: {
-    label: 'Hero',
+    label: 'Top banner',
     icon: '◎',
-    description: 'Large page opening with headline, text, image and buttons.',
+    description: 'The big opening of a page: title, short text, picture and buttons.',
     fields: [
       {
         name: 'variant',
-        label: 'Layout',
+        label: 'Style',
         type: 'select',
         options: [
-          { value: 'standard', label: 'Standard — text with an image' },
-          { value: 'home', label: 'Home — large headline, image in a device frame' },
-          { value: 'simple', label: 'Simple — page header, no image' },
+          { value: 'standard', label: 'Standard — text with a picture' },
+          { value: 'home', label: 'Home page — large title, picture inside a screen frame' },
+          { value: 'simple', label: 'Simple — title and text only, no picture' },
         ],
       },
       eyebrow,
       heading,
-      { name: 'highlight', label: 'Highlighted headline line', type: 'text', max: 200, showIf: (v) => v.variant === 'home' },
-      { name: 'subheading', label: 'Subheading', type: 'textarea', rows: 3 },
-      { name: 'image', label: 'Image', type: 'image', hint: 'Use a genuine product screenshot.', showIf: (v) => v.variant !== 'simple' },
-      { name: 'imageAlt', label: 'Image alt text', type: 'text', full: true, showIf: (v) => v.variant !== 'simple' },
-      { name: 'primaryCta', label: 'Primary button', type: 'link' },
-      { name: 'secondaryCta', label: 'Secondary button', type: 'link' },
+      { name: 'highlight', label: 'Highlighted second title line', type: 'text', max: 200, showIf: (v) => v.variant === 'home' },
+      { name: 'subheading', label: 'Text under the title', type: 'textarea', rows: 3 },
+      // The top banner uses "subheading" for this text; this hidden entry stops a second "Text under the title" box from being added.
+      { name: 'intro', type: 'text', showIf: () => false },
+      { name: 'image', label: 'Picture', type: 'image', hint: 'Use a real screenshot of the product.', showIf: (v) => v.variant !== 'simple' },
+      { name: 'imageAlt', label: 'Picture description (for blind visitors and Google)', type: 'text', full: true, showIf: (v) => v.variant !== 'simple' },
+      { name: 'primaryCta', label: 'Main button', type: 'link', hint: 'Button text and where it leads. Leave empty to hide it.' },
+      { name: 'secondaryCta', label: 'Second button', type: 'link', hint: 'Optional.' },
     ],
-    defaults: { variant: 'standard', heading: 'Your headline here', subheading: 'One or two sentences that explain the value.', primaryCta: { label: 'Request a demo', url: '/contact?type=demo' } },
+    defaults: { variant: 'standard', heading: 'Your title here', subheading: 'One or two sentences that explain the value.', primaryCta: { label: 'Request a demo', url: '/contact?type=demo' } },
   },
   richText: {
-    label: 'Rich text',
+    label: 'Text',
     icon: '¶',
-    description: 'Free-form formatted text (overview, long description).',
-    fields: [heading, { name: 'body', label: 'Body', type: 'markdown', rows: 10 }],
+    description: 'Paragraphs with titles, bold text, lists and links.',
+    fields: [heading, { name: 'body', label: 'Text', type: 'markdown', rows: 10, hint: 'Write **like this** for bold and *like this* for italic. Start a line with - for a bullet list or 1. for a numbered list. Use Preview to check.' }],
     defaults: { heading: 'Overview', body: 'Write your text here. **Bold**, *italic*, [links](/contact) and lists are supported.' },
   },
   textImage: {
-    label: 'Text and image',
+    label: 'Text with picture',
     icon: '▧',
-    description: 'Text with bullet points next to an image.',
+    description: 'Text and a short list next to a picture.',
     fields: [
       eyebrow,
       heading,
-      { name: 'body', label: 'Body', type: 'textarea', rows: 4 },
-      { name: 'bullets', label: 'Bullet points', type: 'stringList', itemName: 'bullet' },
-      { name: 'image', label: 'Image', type: 'image' },
-      { name: 'imageAlt', label: 'Image alt text', type: 'text' },
-      { name: 'imagePosition', label: 'Image position', type: 'select', options: [{ value: 'right', label: 'Right' }, { value: 'left', label: 'Left' }] },
+      { name: 'body', label: 'Text', type: 'textarea', rows: 4 },
+      { name: 'bullets', label: 'Bullet points', type: 'stringList', itemName: 'point', hint: 'Drag ⠿ or use the arrows to change the order.' },
+      { name: 'image', label: 'Picture', type: 'image' },
+      { name: 'imageAlt', label: 'Picture description (for blind visitors and Google)', type: 'text' },
+      { name: 'imagePosition', label: 'Picture on the', type: 'select', options: [{ value: 'right', label: 'Right' }, { value: 'left', label: 'Left' }] },
       { name: 'cta', label: 'Button', type: 'link' },
     ],
-    defaults: { heading: 'A heading for this point', body: 'Explain the idea in a few sentences.', imagePosition: 'right', bullets: ['First benefit', 'Second benefit'] },
+    defaults: { heading: 'A title for this point', body: 'Explain the idea in a few sentences.', imagePosition: 'right', bullets: ['First benefit', 'Second benefit'] },
   },
   image: {
-    label: 'Image',
+    label: 'Picture',
     icon: '▨',
-    description: 'A single picture with an optional caption.',
+    description: 'One picture, with a caption if you like.',
     fields: [
       heading,
-      { name: 'image', label: 'Image', type: 'image' },
-      { name: 'alt', label: 'Alt text (describe the picture)', type: 'text', full: true },
-      { name: 'caption', label: 'Caption', type: 'text', full: true },
-      { name: 'width', label: 'Width', type: 'select', options: [{ value: 'contained', label: 'Contained' }, { value: 'wide', label: 'Wide' }, { value: 'full', label: 'Full width' }] },
+      { name: 'image', label: 'Picture', type: 'image' },
+      { name: 'alt', label: 'Picture description (for blind visitors and Google)', type: 'text', full: true },
+      { name: 'caption', label: 'Caption under the picture', type: 'text', full: true },
+      { name: 'width', label: 'Width', type: 'select', options: [{ value: 'contained', label: 'Normal' }, { value: 'wide', label: 'Wide' }, { value: 'full', label: 'Edge to edge' }] },
       { name: 'link', label: 'Link when clicked (optional)', type: 'url' },
     ],
     defaults: { image: '', alt: '', caption: '', width: 'contained' },
   },
   banner: {
-    label: 'Image banner',
+    label: 'Picture banner',
     icon: '▬',
-    description: 'Full-width background image with text and buttons.',
+    description: 'A wide background picture with text and buttons on top.',
     fields: [
       eyebrow,
       heading,
       body(3),
-      { name: 'image', label: 'Background image', type: 'image' },
-      { name: 'imageAlt', label: 'Image alt text', type: 'text', full: true },
-      { name: 'overlay', label: 'Overlay', type: 'select', options: [{ value: 'dark', label: 'Dark (light text)' }, { value: 'light', label: 'Light (dark text)' }, { value: 'none', label: 'None' }] },
-      { name: 'height', label: 'Height', type: 'select', options: [{ value: 'medium', label: 'Medium' }, { value: 'tall', label: 'Tall' }, { value: 'full', label: 'Full screen' }] },
-      { name: 'primaryCta', label: 'Primary button', type: 'link' },
-      { name: 'secondaryCta', label: 'Secondary button', type: 'link' },
+      { name: 'image', label: 'Background picture', type: 'image' },
+      { name: 'imageAlt', label: 'Picture description (for blind visitors and Google)', type: 'text', full: true },
+      { name: 'overlay', label: 'Shade over the picture', hint: 'Makes the text easier to read.', type: 'select', options: [{ value: 'dark', label: 'Dark shade (white text)' }, { value: 'light', label: 'Light shade (dark text)' }, { value: 'none', label: 'No shade' }] },
+      { name: 'height', label: 'Height', type: 'select', options: [{ value: 'medium', label: 'Medium' }, { value: 'tall', label: 'Tall' }, { value: 'full', label: 'Whole screen' }] },
+      { name: 'primaryCta', label: 'Main button', type: 'link' },
+      { name: 'secondaryCta', label: 'Second button', type: 'link', hint: 'Optional.' },
     ],
     defaults: { heading: 'A bold statement', body: 'A short supporting line.', overlay: 'dark', height: 'medium', primaryCta: { label: 'Get started', url: '/contact' } },
   },
   gallery: {
-    label: 'Screenshot gallery',
+    label: 'Picture gallery',
     icon: '▣',
-    description: 'Genuine product screenshots with captions and full-size viewing.',
+    description: 'Several pictures that open larger when clicked.',
     fields: [
       heading,
       intro,
@@ -235,14 +323,15 @@ const BASE_TYPES = {
         label: 'Pictures',
         type: 'list',
         itemName: 'picture',
+        hint: 'Drag ⠿ or use the arrows to change the order.',
         maxItems: 60,
         itemLabel: (it) => it.caption || it.alt,
         defaultItem: { image: '', alt: '', caption: '', device: 'desktop' },
         itemFields: [
-          { name: 'image', label: 'Image', type: 'image' },
-          { name: 'alt', label: 'Alt text (describe the screen)', type: 'text' },
-          { name: 'caption', label: 'Caption', type: 'text' },
-          { name: 'device', label: 'Device', type: 'select', options: [{ value: 'desktop', label: 'Desktop' }, { value: 'mobile', label: 'Mobile' }] },
+          { name: 'image', label: 'Picture', type: 'image' },
+          { name: 'alt', label: 'Picture description (for blind visitors and Google)', type: 'text' },
+          { name: 'caption', label: 'Caption under the picture', type: 'text' },
+          { name: 'device', label: 'Screenshot from a', type: 'select', options: [{ value: 'desktop', label: 'Computer' }, { value: 'mobile', label: 'Phone' }] },
         ],
       },
     ],
@@ -251,7 +340,7 @@ const BASE_TYPES = {
   cards: {
     label: 'Cards',
     icon: '▤',
-    description: 'Cards with an image or icon, title, text and link.',
+    description: 'Boxes with a picture or icon, a title, text and a link.',
     fields: [
       heading,
       { name: 'columns', label: 'Cards per row', type: 'select', options: [1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) })) },
@@ -265,11 +354,11 @@ const BASE_TYPES = {
         defaultItem: () => ({ title: 'Card title', description: '', icon: '', image: '', imageAlt: '', link: { label: '', url: '' } }),
         itemFields: [
           { name: 'title', label: 'Title', type: 'text' },
-          { name: 'icon', label: 'Icon (symbol or emoji, optional)', type: 'text', max: 16 },
+          { name: 'icon', label: 'Icon (a symbol or emoji, optional)', type: 'text', max: 16 },
           { name: 'description', label: 'Text', type: 'textarea', rows: 2 },
-          { name: 'image', label: 'Image (optional)', type: 'image' },
-          { name: 'imageAlt', label: 'Image alt text', type: 'text', full: true },
-          { name: 'link', label: 'Link', type: 'link' },
+          { name: 'image', label: 'Picture (optional)', type: 'image' },
+          { name: 'imageAlt', label: 'Picture description (for blind visitors and Google)', type: 'text', full: true },
+          { name: 'link', label: 'Button', hint: 'Leave the button text empty to hide it.', type: 'link' },
         ],
       },
     ],
@@ -280,9 +369,9 @@ const BASE_TYPES = {
     },
   },
   logos: {
-    label: 'Logo strip',
+    label: 'Logo row',
     icon: '◌',
-    description: 'A row of logos (partners, certifications).',
+    description: 'A row of logos, for example partners or awards.',
     fields: [
       heading,
       {
@@ -294,9 +383,9 @@ const BASE_TYPES = {
         itemLabel: (it) => it.alt,
         defaultItem: { image: '', alt: '', url: '' },
         itemFields: [
-          { name: 'image', label: 'Logo image', type: 'image' },
-          { name: 'alt', label: 'Name (alt text)', type: 'text' },
-          { name: 'url', label: 'Link (optional)', type: 'url' },
+          { name: 'image', label: 'Logo', type: 'image' },
+          { name: 'alt', label: 'Company name', hint: 'Read out to blind visitors and used by Google.', type: 'text' },
+          { name: 'url', label: 'Link when clicked (optional)', type: 'url' },
         ],
       },
     ],
@@ -305,21 +394,21 @@ const BASE_TYPES = {
   video: {
     label: 'Video',
     icon: '▶',
-    description: 'Embedded demonstration video (YouTube, Vimeo, Loom or MP4).',
+    description: 'A YouTube, Vimeo or Loom video, or your own video file.',
     fields: [
       heading,
       intro,
-      { name: 'videoUrl', label: 'Video URL', type: 'url', hint: 'YouTube, Vimeo, Loom link or a direct .mp4 URL.' },
-      { name: 'poster', label: 'Poster image', type: 'image' },
-      { name: 'caption', label: 'Caption', type: 'text', full: true },
-      { name: 'transcript', label: 'Transcript (recommended for accessibility)', type: 'textarea', rows: 5 },
+      { name: 'videoUrl', label: 'Video link', type: 'url', hint: 'Paste a YouTube, Vimeo or Loom link, or a link to an .mp4 file.' },
+      { name: 'poster', label: 'Picture shown before the video plays', type: 'image' },
+      { name: 'caption', label: 'Caption under the video', type: 'text', full: true },
+      { name: 'transcript', label: 'Written version of the video (recommended)', hint: 'Helps people who cannot play sound, and helps Google.', type: 'textarea', rows: 5 },
     ],
     defaults: { heading: 'See it in action' },
   },
   featuresGrid: {
-    label: 'Features grid',
+    label: 'Feature cards',
     icon: '▦',
-    description: 'Key capabilities shown as a grid of cards.',
+    description: 'What the product can do, as cards with icons.',
     fields: [
       heading,
       intro,
@@ -330,7 +419,7 @@ const BASE_TYPES = {
         itemName: 'feature',
         itemLabel: (it) => it.title,
         defaultItem: { icon: '◇', title: '', description: '' },
-        itemFields: [{ name: 'icon', label: 'Icon (symbol or emoji)', type: 'text', max: 16 }, ...titleDesc],
+        itemFields: [{ name: 'icon', label: 'Icon (a symbol or emoji)', type: 'text', max: 16 }, ...titleDesc],
       },
     ],
     defaults: { heading: 'Key features', items: [1, 2, 3].map((n) => ({ icon: '◇', title: `Feature ${n}`, description: 'What it does and why it matters.' })) },
@@ -338,36 +427,36 @@ const BASE_TYPES = {
   benefits: {
     label: 'Benefits',
     icon: '✓',
-    description: 'Business outcomes and use cases.',
+    description: 'What customers gain, as a numbered list.',
     fields: [heading, intro, { name: 'items', label: 'Benefits', type: 'list', itemName: 'benefit', itemLabel: (it) => it.title, defaultItem: { title: '', description: '' }, itemFields: titleDesc }],
     defaults: { heading: 'Benefits', items: [1, 2, 3].map((n) => ({ title: `Benefit ${n}`, description: 'Describe the outcome.' })) },
   },
   workflow: {
-    label: 'Workflow / how it works',
+    label: 'Steps',
     icon: '→',
-    description: 'Numbered steps describing how the product works.',
+    description: 'Explain how it works in numbered steps.',
     fields: [heading, intro, { name: 'steps', label: 'Steps', type: 'list', itemName: 'step', maxItems: 20, itemLabel: (it, i) => `${i + 1}. ${it.title || ''}`, defaultItem: { title: '', description: '' }, itemFields: titleDesc }],
     defaults: { heading: 'How it works', steps: [1, 2, 3].map((n) => ({ title: `Step ${n}`, description: 'What happens in this step.' })) },
   },
   stats: {
-    label: 'Statistics',
+    label: 'Numbers',
     icon: '#',
-    description: 'Key figures. Only publish verified numbers with a source.',
+    description: 'Big numbers with a short label. Only use real numbers.',
     fields: [
       heading,
       {
         name: 'items',
-        label: 'Figures',
+        label: 'Numbers',
         type: 'list',
-        itemName: 'figure',
+        itemName: 'number',
         maxItems: 8,
-        hint: 'Do not publish invented metrics. Add a source for each figure.',
+        hint: 'Only show real numbers, and say where each one comes from.',
         itemLabel: (it) => [it.value, it.label].filter(Boolean).join(' · '),
         defaultItem: { value: '', label: '', source: '' },
         itemFields: [
-          { name: 'value', label: 'Value', type: 'text', placeholder: 'e.g. 12' },
-          { name: 'label', label: 'Label', type: 'text' },
-          { name: 'source', label: 'Source / note', type: 'text', full: true },
+          { name: 'value', label: 'Number', type: 'text', placeholder: 'e.g. 12' },
+          { name: 'label', label: 'What it means', type: 'text', placeholder: 'e.g. Years in business' },
+          { name: 'source', label: 'Where the number comes from', type: 'text', full: true },
         ],
       },
     ],
@@ -376,14 +465,14 @@ const BASE_TYPES = {
   table: {
     label: 'Table',
     icon: '⊞',
-    description: 'Rows and columns of information.',
+    description: 'Information in rows and columns.',
     fields: [heading, { type: 'custom', label: 'Table', full: true, render: (p) => <TableGrid {...p} /> }],
     defaults: { heading: 'Comparison', columns: ['Column 1', 'Column 2'], rows: [['', ''], ['', '']] },
   },
   specs: {
-    label: 'Specifications / security',
+    label: 'Details list',
     icon: '≡',
-    description: 'Technical specifications or security information as label/value rows.',
+    description: 'Technical or security details as name and value pairs.',
     fields: [
       heading,
       intro,
@@ -396,8 +485,8 @@ const BASE_TYPES = {
         itemLabel: (it) => it.label,
         defaultItem: { label: '', value: '' },
         itemFields: [
-          { name: 'label', label: 'Label', type: 'text' },
-          { name: 'value', label: 'Value', type: 'textarea', rows: 2 },
+          { name: 'label', label: 'Name', type: 'text', placeholder: 'e.g. Data storage' },
+          { name: 'value', label: 'Details', type: 'textarea', rows: 2 },
         ],
       },
     ],
@@ -406,19 +495,19 @@ const BASE_TYPES = {
   quote: {
     label: 'Quote',
     icon: '❞',
-    description: 'A highlighted quotation with its author.',
+    description: 'One highlighted quote with the name of the person.',
     fields: [
       { name: 'quote', label: 'Quote', type: 'textarea', rows: 3, max: 1500 },
-      { name: 'author', label: 'Author', type: 'text' },
-      { name: 'role', label: 'Role / company', type: 'text' },
+      { name: 'author', label: 'Name of the person', type: 'text' },
+      { name: 'role', label: 'Job title and company', type: 'text' },
       { name: 'image', label: 'Photo (with permission)', type: 'image' },
     ],
     defaults: { quote: 'A short, genuine quotation.', author: 'Name', role: 'Role, Company' },
   },
   faq: {
-    label: 'FAQs',
+    label: 'Questions & answers',
     icon: '?',
-    description: 'Questions and answers (also published as FAQ structured data).',
+    description: 'Questions that open to show the answer when clicked.',
     fields: [
       heading,
       {
@@ -426,6 +515,7 @@ const BASE_TYPES = {
         label: 'Questions',
         type: 'list',
         itemName: 'question',
+        hint: 'Google can show these questions in search results too.',
         maxItems: 50,
         itemLabel: (it) => it.question,
         defaultItem: { question: '', answer: '' },
@@ -438,37 +528,37 @@ const BASE_TYPES = {
     defaults: { heading: 'Frequently asked questions', items: [{ question: 'Your first question?', answer: 'The answer.' }, { question: 'Another question?', answer: 'Another answer.' }] },
   },
   cta: {
-    label: 'Call to action',
+    label: 'Call to action banner',
     icon: '↗',
-    description: 'Closing banner with buttons (e.g. request a demo).',
-    fields: [heading, body(2), { name: 'primaryCta', label: 'Primary button', type: 'link' }, { name: 'secondaryCta', label: 'Secondary button', type: 'link' }],
+    description: 'A closing banner that asks visitors to act, e.g. book a demo.',
+    fields: [heading, body(2), { name: 'primaryCta', label: 'Main button', type: 'link' }, { name: 'secondaryCta', label: 'Second button', type: 'link', hint: 'Optional.' }],
     defaults: { heading: 'Ready to see it in action?', primaryCta: { label: 'Request a demo', url: '/contact?type=demo' }, secondaryCta: { label: 'Contact sales', url: '/contact?type=sales' } },
   },
   leadForm: {
-    label: 'Enquiry form',
+    label: 'Contact form',
     icon: '✉',
-    description: 'A contact form; enquiries go to Leads.',
+    description: 'A form visitors fill in. Messages arrive under Leads.',
     fields: [
       heading,
-      { name: 'enquiryType', label: 'Enquiry type', type: 'select', options: LEAD_TYPES },
-      { name: 'product', label: 'Product (optional)', type: 'ref', source: 'products', empty: '— Any product —' },
+      { name: 'enquiryType', label: 'Topic chosen at the start', type: 'select', options: LEAD_TYPES },
+      { name: 'product', label: 'About which product (optional)', type: 'ref', source: 'products', empty: '— Any product —' },
     ],
     defaults: { heading: 'Get in touch', intro: 'Tell us what you need and we will reply within one business day.', enquiryType: 'general' },
   },
   spacer: {
-    label: 'Spacer / divider',
+    label: 'Space or line',
     icon: '┄',
-    description: 'Extra space or a line between sections.',
+    description: 'Extra space or a thin line between sections.',
     fields: [
-      { name: 'size', label: 'Size', type: 'select', options: [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }] },
+      { name: 'size', label: 'How much space', type: 'select', options: [{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }] },
       { name: 'divider', label: 'Show a dividing line', type: 'toggle' },
     ],
     defaults: { size: 'medium', divider: false },
   },
   productGrid: {
-    label: 'Products',
+    label: 'Product list',
     icon: '▦',
-    description: 'Featured, all, by category or hand-picked products.',
+    description: 'Home page products, all products, one category or products you pick.',
     fields: [
       heading,
       {
@@ -476,95 +566,95 @@ const BASE_TYPES = {
         label: 'Which products',
         type: 'select',
         options: [
-          { value: 'featured', label: 'Featured products' },
-          { value: 'all', label: 'All published products' },
-          { value: 'category', label: 'Products in a category' },
-          { value: 'manual', label: 'Hand-picked products' },
+          { value: 'featured', label: 'Products marked “Show on the home page”' },
+          { value: 'all', label: 'All live products' },
+          { value: 'category', label: 'Products in one category' },
+          { value: 'manual', label: 'Products I choose' },
         ],
       },
       { name: 'category', label: 'Category', type: 'ref', source: 'categories', empty: '— Select a category —', showIf: (v) => v.source === 'category' },
       { name: 'products', label: 'Products', type: 'refs', source: 'products', itemName: 'product', showIf: (v) => v.source === 'manual' },
       { ...limit(6), showIf: (v) => v.source !== 'manual' },
-      button('cta', 'Button below the grid'),
+      button('cta', 'Button under the list'),
     ],
     defaults: { heading: 'Featured products', source: 'featured', limit: 6, products: [], cta: { label: 'View all products', url: '/products' } },
   },
   productMarquee: {
-    label: 'Product marquee',
+    label: 'Moving logo strip',
     icon: '⇆',
-    description: 'A scrolling strip of product logos.',
-    note: 'Shows the logos of published products automatically.',
+    description: 'The logos of your products, scrolling across the page.',
+    note: 'Shows the logos of all live products automatically.',
     fields: [],
     defaults: { eyebrow: 'One ecosystem of products' },
   },
-  categoryGrid: gridType('Categories', '◇', 'All product categories with counts.', 8),
-  solutionGrid: gridType('Industry solutions', '◎', 'Published industry solutions.', 6),
-  demoGrid: gridType('Demos', '▶', 'Latest published demos.', 3),
-  integrationGrid: gridType('Integrations', '⇄', 'Published integrations.', 8),
-  caseStudyGrid: gridType('Case studies', '▤', 'Verified case studies only.', 3, { note: 'Only verified, published case studies are shown.' }),
-  resourceGrid: gridType('Latest resources', '✎', 'Newest articles and guides.', 3),
-  testimonialGrid: gridType('Testimonials', '❝', 'Approved testimonials only.', 3, { note: 'Only approved testimonials are shown. The section is hidden when there are none.' }),
+  categoryGrid: gridType('Category list', '◇', 'All product categories and how many products each has.', 8),
+  solutionGrid: gridType('Industry list', '◎', 'Your live industry pages.', 6),
+  demoGrid: gridType('Demo list', '▶', 'Your newest live demos.', 3),
+  integrationGrid: gridType('Integration list', '⇄', 'The tools your products connect to.', 8),
+  caseStudyGrid: gridType('Customer stories', '▤', 'Customer stories that were checked with the customer.', 3, { note: 'Only live stories that were checked with the customer are shown.' }),
+  resourceGrid: gridType('Latest articles', '✎', 'Your newest articles and guides.', 3),
+  testimonialGrid: gridType('Customer quotes', '❝', 'Approved customer quotes only.', 3, { note: 'Only approved quotes are shown. If there are none, this section is hidden.' }),
   ecosystem: {
-    label: 'Ecosystem band',
+    label: 'Overview band',
     icon: '◉',
-    description: 'Dark band showing categories and product count.',
+    description: 'A dark band showing your categories and how many products you have.',
     fields: [heading, body(3), button('cta')],
     defaults: { heading: 'One connected ecosystem', body: 'Every product shares the same data, design and support.', cta: { label: 'Explore products', url: '/products' } },
   },
   showcase: {
-    label: 'Product showcase',
+    label: 'Product spotlight',
     icon: '★',
-    description: 'A flagship product with its screenshot.',
+    description: 'One product you choose, with its screenshot.',
     fields: [heading, { name: 'product', label: 'Product', type: 'ref', source: 'products', empty: '— Select a product —', full: true }],
     defaults: { heading: 'Spotlight' },
   },
   interactiveDemo: {
-    label: 'Interactive demo',
+    label: 'Demo tour',
     icon: '⌘',
-    description: 'Embeds a guided walkthrough or sandbox from the Demos module.',
+    description: 'A step-by-step demo tour from your Demos.',
     fields: [heading, intro, { name: 'demo', label: 'Demo', type: 'ref', source: 'demos', empty: '— Select a demo —', full: true }],
     defaults: { heading: 'Try the interactive demo' },
   },
   integrations: {
     label: "This product's integrations",
     icon: '⇄',
-    description: "Automatically lists the product's linked integrations.",
-    note: 'Content comes from the integrations selected on the product.',
+    description: 'Product pages only: the tools this product connects to.',
+    note: 'Fills itself from the integrations chosen on the product’s Details tab.',
     productOnly: true,
     fields: [heading, intro],
     defaults: { heading: 'Integrations' },
   },
   pricing: {
-    label: "This product's pricing",
+    label: "This product's prices",
     icon: '₹',
-    description: 'Automatically shows published pricing plans for this product.',
-    note: 'Plans are managed in Pricing. If no plans are published, a “Contact sales” prompt is shown.',
+    description: 'Product pages only: its price plans.',
+    note: 'Fills itself from Pricing plans. If this product has no live plans, a “Contact sales” message is shown instead.',
     productOnly: true,
     fields: [heading, intro],
     defaults: { heading: 'Pricing' },
   },
   testimonials: {
-    label: "This product's testimonials",
+    label: "This product's customer quotes",
     icon: '❝',
-    description: 'Shows approved testimonials linked to this product.',
-    note: 'Only approved, verified testimonials are displayed. The section is hidden when there are none.',
+    description: 'Product pages only: its approved quotes.',
+    note: 'Only approved quotes for this product are shown. If there are none, this section is hidden.',
     productOnly: true,
     fields: [heading],
     defaults: { heading: 'What customers say' },
   },
   module: {
-    label: 'Directory / app module',
+    label: 'Ready-made list or form',
     icon: '⚙',
-    description: 'Product finder, demo center, pricing table, contact form…',
-    note: 'Renders the full interactive directory without its own page header — use a Hero (Simple layout) above it as the header.',
-    fields: [{ name: 'module', label: 'Module', type: 'select', options: MODULE_OPTIONS, full: true }],
+    description: 'Product finder, demo list, price table, contact form and more.',
+    note: 'This shows the full list or form without a page title. Add a “Top banner” section with the Simple style above it to give the page a title.',
+    fields: [{ name: 'module', label: 'What to show', type: 'select', options: MODULE_OPTIONS, full: true }],
     defaults: { module: 'productDirectory' },
   },
 };
 
 /** Add eyebrow / intro where a type lacks them, and the Appearance group. */
 function withCommon(type, cfg) {
-  if (type === 'spacer') return { ...cfg, fields: [...cfg.fields, ...APPEARANCE_FIELDS] };
+  if (type === 'spacer') return { ...cfg, fields: [...cfg.fields, ...appearanceFor(type)] };
   const names = cfg.fields.map((f) => f.name);
   const fields = [...cfg.fields];
   if (!names.includes('eyebrow')) fields.unshift(eyebrow);
@@ -572,7 +662,7 @@ function withCommon(type, cfg) {
     const at = fields.findIndex((f) => f.name === 'heading');
     fields.splice(at >= 0 ? at + 1 : 1, 0, intro);
   }
-  return { ...cfg, fields: [...fields, ...APPEARANCE_FIELDS] };
+  return { ...cfg, fields: [...fields, ...appearanceFor(type)] };
 }
 
 export const SECTION_TYPES = Object.fromEntries(Object.entries(BASE_TYPES).map(([k, v]) => [k, withCommon(k, v)]));
@@ -581,7 +671,7 @@ export const SECTION_TYPES = Object.fromEntries(Object.entries(BASE_TYPES).map((
 export const starterData = (type) => structuredClone(SECTION_TYPES[type]?.defaults || {});
 
 /** Keys whose value is an enum on the server: an empty string must be removed rather than sent. */
-const ENUM_KEYS = new Set(['tone', 'align', 'spacing', 'variant', 'imagePosition', 'width', 'overlay', 'height', 'size', 'source', 'device', 'module', 'enquiryType']);
+const ENUM_KEYS = new Set(['tone', 'align', 'spacing', 'buttonSize', 'imageCorners', 'textSize', 'contentWidth', 'imageSize', 'variant', 'imagePosition', 'width', 'overlay', 'height', 'size', 'source', 'device', 'module', 'enquiryType']);
 
 /** Remove empty enum values (from "Default" selects) so validation passes. */
 export function cleanData(v, key) {

@@ -40,17 +40,17 @@ function MediaLibrary() {
 
   return (
     <>
-      <Seo title="Media library" noindex />
+      <Seo title="Pictures & files" noindex />
       <PageHeader
-        title="Media library"
-        description="Images are validated, converted to WebP and resized into responsive variants on upload. Files are stored in the server uploads folder."
+        title="Pictures & files"
+        description="All pictures and videos used on your website. Pictures you upload are made smaller and faster automatically."
         actions={
           canWrite && (
             <>
               <Button variant="secondary" onClick={() => setVideoOpen(true)}>
-                + Video URL
+                + Add a video link
               </Button>
-              <Button onClick={() => setShowUpload((s) => !s)}>{showUpload ? 'Hide uploader' : '↑ Upload images'}</Button>
+              <Button onClick={() => setShowUpload((s) => !s)}>{showUpload ? 'Close upload box' : '↑ Upload pictures'}</Button>
             </>
           )
         }
@@ -58,7 +58,7 @@ function MediaLibrary() {
       {showUpload && canWrite && (
         <div className="card mb-5 p-4">
           <label className="label mb-3 max-w-xs">
-            <span>Upload to folder</span>
+            <span>Put them in this folder</span>
             <input className="input" list="media-folders" value={uploadFolder} onChange={(e) => setUploadFolder(e.target.value)} placeholder="general" />
           </label>
           <datalist id="media-folders">
@@ -71,7 +71,7 @@ function MediaLibrary() {
       )}
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <input className="input max-w-xs" type="search" placeholder="Search name or alt text" aria-label="Search media" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+        <input className="input max-w-xs" type="search" placeholder="Search by name or description" aria-label="Search pictures and files" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
         <select className="input w-auto" aria-label="Folder" value={folder} onChange={(e) => { setFolder(e.target.value); setPage(1); }}>
           <option value="">All folders</option>
           {folderList.map((f) => (
@@ -80,9 +80,9 @@ function MediaLibrary() {
             </option>
           ))}
         </select>
-        <select className="input w-auto" aria-label="Media type" value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}>
-          <option value="">Images & videos</option>
-          <option value="image">Images</option>
+        <select className="input w-auto" aria-label="Type of file" value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }}>
+          <option value="">Pictures & videos</option>
+          <option value="image">Pictures</option>
           <option value="video">Videos</option>
         </select>
       </div>
@@ -92,8 +92,8 @@ function MediaLibrary() {
       ) : !list.data ? (
         <LoadingBlock />
       ) : list.data.items.length === 0 ? (
-        <EmptyState title={q || folder || kind ? 'No matching media' : 'Your media library is empty'} action={canWrite && !showUpload && <Button size="sm" onClick={() => setShowUpload(true)}>Upload images</Button>}>
-          Upload genuine product screenshots, logos and cover images.
+        <EmptyState title={q || folder || kind ? 'Nothing matches your search' : 'No pictures or files yet'} action={canWrite && !showUpload && <Button size="sm" onClick={() => setShowUpload(true)}>Upload pictures</Button>}>
+          Upload real product screenshots, logos and cover pictures.
         </EmptyState>
       ) : (
         <>
@@ -114,7 +114,7 @@ function MediaLibrary() {
                     <span className="block truncate text-xs font-semibold">{m.originalName || m.filename || m.url}</span>
                     <span className="flex justify-between text-[11px] text-muted">
                       <span>{m.folder}</span>
-                      {!m.alt && m.kind === 'image' && <span className="text-[#b25e09]">no alt</span>}
+                      {!m.alt && m.kind === 'image' && <span className="text-[#b25e09]">no description</span>}
                     </span>
                   </div>
                 </button>
@@ -163,7 +163,7 @@ function MediaDetail({ media, folders, canWrite, onClose, onChanged }) {
     setSaving(true);
     try {
       await api.put(`/admin/media/${media._id}`, { alt, folder: folder.trim() || 'general' });
-      toast.success('Media updated');
+      toast.success('Saved');
       onChanged();
     } catch (e) {
       onAuthErr(e);
@@ -173,11 +173,11 @@ function MediaDetail({ media, folders, canWrite, onClose, onChanged }) {
     }
   };
   const remove = async () => {
-    const ok = await confirm({ title: 'Delete this file?', message: 'Pages that use this URL will show a broken image. This cannot be undone.', confirmLabel: 'Delete', danger: true });
+    const ok = await confirm({ title: 'Delete this file?', message: 'Any page that still uses it will show a broken picture. You can’t undo this.', confirmLabel: 'Delete', danger: true });
     if (!ok) return;
     try {
       await api.del(`/admin/media/${media._id}`);
-      toast.success('Media deleted');
+      toast.success('File deleted');
       onChanged();
     } catch (e) {
       onAuthErr(e);
@@ -187,15 +187,15 @@ function MediaDetail({ media, folders, canWrite, onClose, onChanged }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(media.url);
-      toast.success('URL copied');
+      toast.success('Address copied');
     } catch {
-      toast.error('Copy failed — select the URL and copy it manually');
+      toast.error('Could not copy. Select the address and copy it yourself.');
     }
   };
 
   return (
     <Modal
-      title="Media details"
+      title="Picture or file details"
       onClose={onClose}
       size="lg"
       footer={
@@ -238,7 +238,7 @@ function MediaDetail({ media, folders, canWrite, onClose, onChanged }) {
             )}
             {media.variants?.length > 0 && (
               <>
-                <dt className="text-muted">Variants</dt>
+                <dt className="text-muted">Sizes made for phones and screens</dt>
                 <dd>{media.variants.map((v) => `${v.width}w`).join(', ')}</dd>
               </>
             )}
@@ -246,7 +246,7 @@ function MediaDetail({ media, folders, canWrite, onClose, onChanged }) {
             <dd>{timeAgo(media.createdAt)}</dd>
           </dl>
           <label className="label">
-            <span>URL</span>
+            <span>Address of this file</span>
             <div className="flex gap-2">
               <input className="input" readOnly value={media.url} onFocus={(e) => e.target.select()} />
               <Button variant="secondary" size="sm" onClick={copy}>
@@ -254,13 +254,13 @@ function MediaDetail({ media, folders, canWrite, onClose, onChanged }) {
               </Button>
             </div>
             <a href={absolute} target="_blank" rel="noopener noreferrer" className="text-xs font-normal text-moss underline">
-              Open original ↗
+              Open the file ↗
             </a>
           </label>
           <label className="label">
-            <span>Alt text</span>
-            <textarea className="input" rows={3} value={alt} onChange={(e) => setAlt(e.target.value)} disabled={!canWrite} placeholder="Describe what the image shows" />
-            <small className="font-normal text-muted">Used for accessibility and search engines.</small>
+            <span>Description of the picture</span>
+            <textarea className="input" rows={3} value={alt} onChange={(e) => setAlt(e.target.value)} disabled={!canWrite} placeholder="Say what the picture shows" />
+            <small className="font-normal text-muted">Read aloud to people who can’t see the picture, and used by Google.</small>
           </label>
           <label className="label">
             <span>Folder</span>
@@ -285,7 +285,7 @@ function AddVideo({ folders, onClose, onAdded }) {
   const [saving, setSaving] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
-    if (!/^https?:\/\//.test(form.url)) return setError('Enter a full URL starting with https://');
+    if (!/^https?:\/\//.test(form.url)) return setError('Paste the full video address. It starts with https://');
     setSaving(true);
     setError('');
     try {
@@ -300,15 +300,15 @@ function AddVideo({ folders, onClose, onAdded }) {
     }
   };
   return (
-    <Modal title="Add video URL" onClose={onClose} size="sm">
+    <Modal title="Add a video link" onClose={onClose} size="sm">
       <form onSubmit={submit} className="grid gap-4">
         <label className="label">
-          <span>Video URL</span>
+          <span>Video address</span>
           <input className={cx('input')} type="url" required placeholder="https://www.youtube.com/watch?v=…" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} aria-invalid={!!error} />
-          <small className="font-normal text-muted">YouTube, Vimeo, Loom or a direct MP4 link.</small>
+          <small className="font-normal text-muted">Copy the address from YouTube, Vimeo or Loom, or a link to a video file.</small>
         </label>
         <label className="label">
-          <span>Title / description</span>
+          <span>Name or short description</span>
           <input className="input" value={form.alt} onChange={(e) => setForm({ ...form, alt: e.target.value })} />
         </label>
         <label className="label">

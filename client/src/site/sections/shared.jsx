@@ -81,7 +81,7 @@ export function H({ d = {}, overline, title, action, className }) {
 export const mbImg = (path) => ({ 'data-mb-img': JSON.stringify(path) });
 
 /** Empty image field: a "Click to add an image" slot in the preview only; nothing on the live site. */
-export function ImageSlot({ path, className, label = 'Click to add an image' }) {
+export function ImageSlot({ path, className, label = 'Click to add a picture' }) {
   const preview = usePreview();
   if (!preview) return null;
   return (
@@ -103,17 +103,45 @@ const TONES = { muted: 'tone tone-muted', mint: 'tone tone-band light-band tone-
 /** Types whose component doesn't render eyebrow/intro itself: the wrapper shows them above the section. */
 const WRAP_HEAD = new Set(['module', 'quote', 'image', 'spacer']);
 
-/** Applies the common `style` options (tone, align, spacing, anchor) and eyebrow/intro to any section. */
+const BUTTON_SIZES = new Set(['small', 'medium', 'large']);
+const CORNERS = new Set(['square', 'rounded', 'round']);
+const TEXT_SIZES = new Set(['small', 'large']); // 'normal' = today's look
+const WIDTHS = new Set(['narrow', 'normal', 'wide', 'full']);
+
+/** Clamp a picture size (percent) to 25–100, snapped to whole numbers; null when unset/invalid. */
+export const imageSizeOf = (v) => {
+  const n = Math.round(Number(v));
+  return v === '' || v == null || !Number.isFinite(n) ? null : Math.min(100, Math.max(25, n));
+};
+
+/** Class names + CSS variables for the per-section look options in `style` (see index.css "Section look"). */
+export function lookOf(st = {}) {
+  const size = imageSizeOf(st.imageSize);
+  return {
+    className: cx(
+      BUTTON_SIZES.has(st.buttonSize) && `sec-btn-${st.buttonSize}`,
+      size != null && 'sec-imgsize',
+      CORNERS.has(st.imageCorners) && `sec-corners-${st.imageCorners}`,
+      TEXT_SIZES.has(st.textSize) && `sec-text-${st.textSize}`,
+      WIDTHS.has(st.contentWidth) && `sec-w-${st.contentWidth}`,
+    ),
+    style: size != null ? { '--sec-img': `${size}%` } : undefined,
+  };
+}
+
+/** Applies the common `style` options (tone, align, spacing, anchor, sizes, corners, width) and eyebrow/intro to any section. */
 export function Frame({ type, data = {}, className, children }) {
   const { fill } = useSite();
   const st = data.style || {};
   const tone = TONES[st.tone];
   const head = WRAP_HEAD.has(type) && (data.eyebrow || data.intro);
+  const look = lookOf(st);
   return (
     <div
       id={st.anchor || undefined}
       data-section={type}
-      className={cx('sec', st.spacing && st.spacing !== 'normal' && `sec-${st.spacing}`, st.align === 'center' && 'sec-center', tone, className)}
+      style={look.style}
+      className={cx('sec', st.spacing && st.spacing !== 'normal' && `sec-${st.spacing}`, st.align === 'center' && 'sec-center', tone, look.className, className)}
     >
       {head && (
         <div className="sec-head sec-wraphead">

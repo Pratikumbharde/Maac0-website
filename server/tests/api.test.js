@@ -171,6 +171,30 @@ describe('products, publishing and sections', () => {
   test('category in use cannot be deleted', async () => {
     assert.equal((await admin.del(`/api/admin/categories/${category._id}`)).status, 409);
   });
+  test('product theme: stores only overrides, validates, survives form saves and clears', async () => {
+    const url = `/api/admin/products/${product._id}/theme`;
+    // no own theme yet
+    assert.equal((await request(app).get('/api/public/products/test-crm')).body.product.theme, undefined);
+    // same rules as the site theme
+    for (const bad of [{ light: { lime: 'red' } }, { light: { notAColour: '#ffffff' } }, { fontSize: 99 }, { shadow: 'huge' }, { fontFamily: 'x;}body{' }]) {
+      assert.equal((await admin.put(url).send({ theme: bad })).status, 400, JSON.stringify(bad));
+    }
+    const res = await admin.put(url).send({ theme: { light: { lime: '#ff0000' }, dark: {}, radius: 4, defaultMode: 'dark' } });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(res.body.theme, { light: { lime: '#ff0000' }, radius: 4 }); // empty sets and defaultMode dropped
+    const pub = await request(app).get('/api/public/products/test-crm');
+    assert.deepEqual(pub.body.product.theme, { light: { lime: '#ff0000' }, radius: 4 });
+    // a normal product form save (even one sending theme) does not touch it
+    await admin.put(`/api/admin/products/${product._id}`).send({ tagline: 'Still leads in one place', theme: { light: { lime: '#000000' } } });
+    assert.deepEqual((await admin.get(`/api/admin/products/${product._id}`)).body.theme, { light: { lime: '#ff0000' }, radius: 4 });
+    // clearing: {} or null → follows the website theme again
+    assert.equal((await admin.put(url).send({ theme: {} })).body.theme, null);
+    assert.equal((await admin.get(`/api/admin/products/${product._id}`)).body.theme, undefined);
+    await admin.put(url).send({ theme: { shadow: 'none' } });
+    assert.equal((await admin.put(url).send({ theme: null })).body.theme, null);
+    assert.equal((await request(app).get('/api/public/products/test-crm')).body.product.theme, undefined);
+    assert.ok((await admin.get('/api/admin/audit?resource=products')).body.items.some((i) => /look: own theme/.test(i.summary || '')));
+  });
   test('changes are written to the audit log', async () => {
     const res = await admin.get('/api/admin/audit?resource=products');
     assert.ok(res.body.items.some((i) => i.action === 'create'));
@@ -369,6 +393,29 @@ describe('website builder', () => {
     assert.equal(pubCat.body.sections[0].type, 'productGrid');
     const salesUser = await login('sales@test.local', 'sales-password-1');
     assert.equal((await salesUser.post(`/api/admin/builder/Category/${cat._id}/publish`).send({ sections: [] })).status, 403);
+  });
+
+  test('section appearance options (button/picture/text size, corners, width) publish and are validated', async () => {
+    const page = (await admin.post('/api/admin/builder/pages').send({ title: 'Look', path: '/look-test', status: 'published', sections: [] })).body;
+    const style = { tone: 'muted', buttonSize: 'large', imageSize: 60, imageCorners: 'round', textSize: 'small', contentWidth: 'narrow' };
+    const pub = await admin.post(`/api/admin/builder/Page/${page._id}/publish`).send({
+      sections: [{ type: 'textImage', data: { heading: 'Hi', image: '/images/t.webp', cta: { label: 'Go', url: '/contact' }, style } }],
+      fields: {},
+    });
+    assert.equal(pub.status, 200, JSON.stringify(pub.body));
+    const live = await request(app).get('/api/public/page?path=/look-test');
+    assert.deepEqual(live.body.sections[0].data.style, style);
+    // the editor may send the picture size as text; it is stored as a number
+    const asText = await admin.post(`/api/admin/builder/Page/${page._id}/publish`).send({ sections: [{ type: 'image', data: { image: '/images/i.webp', style: { imageSize: '75' } } }], fields: {} });
+    assert.equal(asText.status, 200, JSON.stringify(asText.body));
+    assert.equal(asText.body.sections[0].data.style.imageSize, 75);
+
+    for (const bad of [{ imageSize: 500 }, { imageSize: 10 }, { imageSize: 50.5 }, { buttonSize: 'huge' }, { imageCorners: 'oval' }, { textSize: 'giant' }, { contentWidth: 'half' }]) {
+      const res = await admin.post(`/api/admin/builder/Page/${page._id}/publish`).send({ sections: [{ type: 'hero', data: { heading: 'x', style: bad } }], fields: {} });
+      assert.equal(res.status, 400, `${JSON.stringify(bad)} should be rejected`);
+      const key = Object.keys(bad)[0];
+      assert.ok(res.body.errors.some((e) => e.path === `sections.0.data.style.${key}`), JSON.stringify(res.body.errors));
+    }
   });
 
   test('sitemap lists builder pages by address', async () => {

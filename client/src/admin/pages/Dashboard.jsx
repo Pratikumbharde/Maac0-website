@@ -9,13 +9,13 @@ import { useAuth } from '../providers';
 import { timeAgo } from '../lib';
 
 const KPIS = [
-  { key: 'products', label: 'Total products', icon: '▦', to: '/admin/products' },
-  { key: 'published', label: 'Published products', icon: '✓', to: '/admin/products' },
-  { key: 'drafts', label: 'Draft products', icon: '✎', to: '/admin/products' },
+  { key: 'products', label: 'All products', icon: '▦', to: '/admin/products' },
+  { key: 'published', label: 'Products live on the website', icon: '✓', to: '/admin/products' },
+  { key: 'drafts', label: 'Hidden products (drafts)', icon: '✎', to: '/admin/products' },
   { key: 'categories', label: 'Categories', icon: '◇', to: '/admin/categories' },
   { key: 'demoRequests', label: 'Demo requests', icon: '▶', to: '/admin/leads' },
-  { key: 'enquiries', label: 'Total enquiries', icon: '✉', to: '/admin/leads' },
-  { key: 'newLeads', label: 'New leads', icon: '♙', to: '/admin/leads' },
+  { key: 'enquiries', label: 'All enquiries', icon: '✉', to: '/admin/leads' },
+  { key: 'newLeads', label: 'New enquiries', icon: '♙', to: '/admin/leads' },
 ];
 
 export default function Dashboard() {
@@ -26,9 +26,9 @@ export default function Dashboard() {
     <>
       <Seo title="Dashboard" noindex />
       <PageHeader
-        overline="Workspace"
+        overline="Admin"
         title="Dashboard"
-        description={`Welcome back${user?.name ? `, ${user.name.split(' ')[0]}` : ''}. Catalog status, enquiries and website activity.`}
+        description={`Welcome back${user?.name ? `, ${user.name.split(' ')[0]}` : ''}. Here is how your products, enquiries and website are doing.`}
         actions={
           <>
             {can('products:write') && (
@@ -38,7 +38,7 @@ export default function Dashboard() {
             )}
             {can('leads:read') && (
               <Link to="/admin/leads" className="btn btn-secondary">
-                View leads
+                See enquiries
               </Link>
             )}
           </>
@@ -68,14 +68,14 @@ export default function Dashboard() {
           </ul>
 
           <div className="mt-5 grid gap-5 xl:grid-cols-[1.6fr_1fr]">
-            <Card title="Website activity" description="Page views over the last 14 days (aggregate, no visitor tracking).">
+            <Card title="Website activity" description="How many times pages were opened in the last 14 days. Visitors are not tracked one by one.">
               {data ? <ActivityChart data={data.activity || []} /> : <LoadingBlock />}
             </Card>
-            <Card title="Top pages" description="Most viewed in the last 14 days.">
+            <Card title="Most visited pages" description="The pages opened most in the last 14 days.">
               {!data ? (
                 <LoadingBlock />
               ) : !data.topPages?.length ? (
-                <p className="text-sm text-muted">No page views recorded yet.</p>
+                <p className="text-sm text-muted">No visits counted yet.</p>
               ) : (
                 <ol className="grid gap-1">
                   {data.topPages.map((p) => (
@@ -94,7 +94,7 @@ export default function Dashboard() {
           <div className="mt-5 grid gap-5 xl:grid-cols-[1.6fr_1fr]">
             <section>
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-lg font-semibold">Recent leads</h2>
+                <h2 className="text-lg font-semibold">Latest enquiries</h2>
                 {can('leads:read') && (
                   <Link to="/admin/leads" className="btn btn-dark btn-sm">
                     View all →
@@ -104,7 +104,7 @@ export default function Dashboard() {
               {!data ? (
                 <LoadingBlock />
               ) : !data.recentLeads?.length ? (
-                <div className="card p-6 text-sm text-muted">No enquiries yet. Leads from website forms appear here.</div>
+                <div className="card p-6 text-sm text-muted">No enquiries yet. When someone sends a form on your website, it shows up here.</div>
               ) : (
                 <TableCard>
                   <thead>
@@ -113,7 +113,7 @@ export default function Dashboard() {
                       <th>Company</th>
                       <th>Type</th>
                       <th>Status</th>
-                      <th>Received</th>
+                      <th>Sent</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -137,7 +137,7 @@ export default function Dashboard() {
                 </TableCard>
               )}
             </section>
-            <Card title="Recently updated products">
+            <Card title="Products changed recently">
               {!data ? (
                 <LoadingBlock />
               ) : !data.recentProducts?.length ? (
@@ -148,7 +148,7 @@ export default function Dashboard() {
                     <li key={p._id} className="flex items-center justify-between gap-3 border-b border-line py-2 last:border-0">
                       <Link to={`/admin/products/${p._id}`} className="min-w-0 hover:underline">
                         <span className="block truncate text-sm font-medium">{p.name}</span>
-                        <span className="block text-xs text-muted">Updated {timeAgo(p.updatedAt)}</span>
+                        <span className="block text-xs text-muted">Changed {timeAgo(p.updatedAt)}</span>
                       </Link>
                       <StatusBadge status={p.status} />
                     </li>
@@ -166,13 +166,13 @@ export default function Dashboard() {
 function ActivityChart({ data }) {
   const max = Math.max(1, ...data.map((d) => d.count));
   const total = data.reduce((s, d) => s + d.count, 0);
-  if (!data.length) return <p className="text-sm text-muted">No activity data yet.</p>;
+  if (!data.length) return <p className="text-sm text-muted">No visits counted yet.</p>;
   return (
     <figure>
       <p className="mb-3 text-sm">
-        <span className="text-3xl font-medium tabular-nums">{total}</span> <span className="text-muted">page views</span>
+        <span className="text-3xl font-medium tabular-nums">{total}</span> <span className="text-muted">page visits</span>
       </p>
-      <div className="flex h-44 items-end gap-1.5 border-b border-line" role="img" aria-label={`Page views per day: ${data.map((d) => `${d.date} ${d.count}`).join(', ')}`}>
+      <div className="flex h-44 items-end gap-1.5 border-b border-line" role="img" aria-label={`Page visits per day: ${data.map((d) => `${d.date} ${d.count}`).join(', ')}`}>
         {data.map((d, i) => (
           <div key={d.date} className="group relative flex h-full flex-1 flex-col justify-end">
             <span className="pointer-events-none absolute -top-1 left-1/2 hidden -translate-x-1/2 -translate-y-full rounded-md bg-[#202522] px-2 py-1 text-[11px] whitespace-nowrap text-white group-hover:block">

@@ -58,6 +58,10 @@ Everything visitors see is built from **sections** and edited visually in the ad
   previews are included.
 - **The same editor is used for products, solutions and categories**. The header and footer are edited in
   Navigation; colours, fonts and interface wording in Settings.
+- **A look per product**: in Colours & fonts (or "Change this product's look" on a product's form) pick
+  "Change the look of: <product>" to give one product page its own colours (light and dark), fonts, text size, corners,
+  button shape and shadows, with a live preview of that page. Only the changes are stored; everything else, and
+  every product without changes, keeps following the website theme. "Use the website’s look again" removes them.
 
 The contract between the editor, the preview and the API is documented in `docs/BUILDER.md`.
 

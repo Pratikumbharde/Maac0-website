@@ -27,11 +27,11 @@ export default function ProductSections() {
 
   return (
     <>
-      <Seo title="Section builder" noindex />
-      <PageHeader title="Section builder" description="Enable, disable, reorder and edit the content blocks of any product, page or solution." />
+      <Seo title="Page sections" noindex />
+      <PageHeader title="Page sections" description="Choose a product, page or solution, then show, hide, move or edit the blocks on it." />
       <div className="card mb-5 flex flex-wrap items-end gap-3 p-4">
         <label className="label">
-          <span>Content type</span>
+          <span>What do you want to edit?</span>
           <select className="input" value={ownerType} onChange={(e) => setParams({ type: e.target.value })}>
             {OWNER_TYPES.map((o) => (
               <option key={o.value} value={o.value}>
@@ -43,7 +43,7 @@ export default function ProductSections() {
         <label className="label min-w-[260px] flex-1">
           <span>{meta.label}</span>
           <select className="input" value={owner} onChange={(e) => setParams({ type: ownerType, owner: e.target.value })}>
-            <option value="">— Select {meta.label.toLowerCase()} —</option>
+            <option value="">— Choose a {meta.label.toLowerCase()} —</option>
             {items.map((i) => (
               <option key={i._id} value={i._id}>
                 {i.name || i.title}
@@ -61,7 +61,7 @@ export default function ProductSections() {
       ) : owner ? (
         <SectionBuilder key={owner} ownerType={ownerType} owner={owner} previewUrl={selected?.slug ? meta.path(selected.slug) : undefined} />
       ) : (
-        <p className="text-muted">Select a {meta.label.toLowerCase()} to edit its sections.</p>
+        <p className="text-muted">Choose a {meta.label.toLowerCase()} above to edit its sections.</p>
       )}
     </>
   );

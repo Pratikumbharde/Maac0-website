@@ -94,12 +94,12 @@ r.get('/seo', requirePermission('seo:read'), async (req, res) => {
       const title = seo.title || d[s.name] || '';
       const description = seo.description || d[s.desc] || '';
       const issues = [];
-      if (!seo.title) issues.push('No custom meta title (falls back to name)');
-      if (!seo.description) issues.push(description ? 'No custom meta description (falls back to summary)' : 'Missing meta description');
-      if (title.length > 60) issues.push('Title longer than 60 characters');
-      if (description.length > 160) issues.push('Description longer than 160 characters');
-      if (description && description.length < 50) issues.push('Description shorter than 50 characters');
-      if (seo.noindex) issues.push('Hidden from search engines (noindex)');
+      if (!seo.title) issues.push('No title for Google yet (the name is used instead)');
+      if (!seo.description) issues.push(description ? 'No description for Google yet (the summary is used instead)' : 'No description for Google');
+      if (title.length > 60) issues.push('Title for Google is longer than 60 letters, so Google may cut it off');
+      if (description.length > 160) issues.push('Description for Google is longer than 160 letters, so Google may cut it off');
+      if (description && description.length < 50) issues.push('Description for Google is very short (under 50 letters)');
+      if (seo.noindex) issues.push('Hidden from Google');
       items.push({ type: s.type, _id: d._id, name: d[s.name], slug: d.slug, path: s.path(d), status: d.status || 'published', seo, issues, updatedAt: d.updatedAt });
     }
   }

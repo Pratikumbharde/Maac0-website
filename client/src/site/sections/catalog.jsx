@@ -213,7 +213,7 @@ export function ShowcaseSection({ data: d }) {
     <Section>
       <H d={d} />
       <div className="grid items-center gap-10 lg:grid-cols-2">
-        <Reveal>
+        <Reveal className="sec-media">
           <IpadFrame src={product.coverImage} alt={`${product.name} interface`} />
         </Reveal>
         <Reveal delay={0.08}>

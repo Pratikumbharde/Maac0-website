@@ -12,7 +12,20 @@ rendered in an iframe at `/__preview`).
   (`SECTION_TYPE_INFO`, `MODULE_INFO`), served at `GET /api/admin/sections/types` → `{ types, modules }`.
 - Every section `data` may also contain:
   - `eyebrow` (small label), `intro` (paragraph under heading)
-  - `style: { tone: default|muted|mint|dark|accent, align: left|center, spacing: compact|normal|spacious, anchor: 'id-for-#links' }`
+  - `style: { tone: default|muted|mint|dark|accent, align: left|center, spacing: compact|normal|spacious, anchor: 'id-for-#links',
+    buttonSize: small|medium|large, imageSize: 25–100 (integer %), imageCorners: square|rounded|round,
+    textSize: small|normal|large, contentWidth: narrow|normal|wide|full }` — all optional; an unset option keeps the
+    default look (no class is added). Rendered centrally by `Frame` (`client/src/site/sections/shared.jsx` → `lookOf`)
+    as classes on the section wrapper (`sec-btn-*`, `sec-imgsize` + CSS variable `--sec-img`, `sec-corners-*`,
+    `sec-text-*`, `sec-w-*`; CSS in `client/src/index.css` → "Section look options"):
+    - `buttonSize`: every `.btn` inside the section.
+    - `imageSize` / `imageCorners`: the section's main picture or media, marked with class `sec-media` in the section
+      component (hero standard/home, textImage, image, video, interactiveDemo, showcase). `imageSize` is the width
+      within its slot, centred, applied from 640px up (full width on small phones). `imageCorners` also rounds gallery
+      thumbnails. A new section type with a main picture should put `sec-media` on the picture's wrapper.
+    - `textSize`: scales headings and text (CSS `zoom` 0.9 / 1.13 on the outermost text elements); `normal` = default.
+    - `contentWidth`: `narrow` 780px, `normal` 1120px, `wide` = default page width, `full` = edge to edge of the screen.
+    The server stores `imageSize` as a number (text like `"75"` is converted); other values are rejected with 400.
 - `hero.data.variant`: `standard` (product-style hero with image), `home` (large home hero with `highlight` line and
   image in the device frame), `simple` (page header: eyebrow + heading + subheading, no image — used on directory pages).
 - `Page` = `{ title, path ('/' | '/a' | '/a/b'), parent, system (null | home | products | demos | solutions |
@@ -65,7 +78,11 @@ Preview → editor:
 - `{ type: 'mb-details', i }` "Edit details" pressed on a section bar (editor opens the section form).
 - `{ type: 'mb-action', action: 'up' | 'down' | 'dup' | 'del' | 'hide', i }` section bar buttons.
 - `{ type: 'mb-add', at }` "+ Add section here" pressed (insert position).
-- `{ type: 'mb-edit', i, path: [..keys into section.data], value, done: boolean }` inline text edited.
+- `{ type: 'mb-edit', i, path: [..keys into section.data], value, done: boolean }` inline text edited. Also used by
+  the picture resize handle with `path: ['style', 'imageSize'], value: <25–100, number>, done: true` (the editor only
+  accepts style paths it knows — see `STYLE_EDITABLE` in VisualEditor.jsx — and keeps the number; no remount).
+- `{ type: 'mb-move', from, to }` a section was dragged by its "Drag" handle and dropped elsewhere (`to` = its new
+  index after the move, like the outline's drag-to-reorder).
 - `{ type: 'mb-image', i, path: [...] }` an image was clicked (editor opens the media picker, then sets data at path).
 
 Editor → preview:
@@ -77,7 +94,7 @@ Preview rendering rules:
 - Render with the **real** site components: `ownerType === 'Page'` → the page layout (sections only, with
   `fields.title` etc.); `Product` → the product detail page layout using the live product data
   (`/api/public/products/:slug?preview=1`) but the draft `sections`; `Solution` / `Category` likewise.
-- Wrap each section in `<div data-mb="i" class="mb-blk">`, show a toolbar (Section N · Move up · Move down ·
+- Wrap each section in `<div data-mb="i" class="mb-blk">`, show a toolbar (Section N · ⠿ Drag · Move up · Move down ·
   Duplicate · Hide/Show · Remove · Edit details) on hover/selection, and a "+ Add section" button between sections
   (and one at the end, plus an empty-state button when there are no sections).
 - Disabled sections (`enabled: false`) are shown dimmed with a "Hidden" badge (not removed), so they can be re-enabled.
@@ -89,3 +106,27 @@ Preview rendering rules:
   `mb-image` with the path; show an outline + "Click to change image" hint on hover. Empty image fields render a
   placeholder slot ("Click to add an image") in the preview only.
 - Links inside the preview must not navigate.
+
+## Product themes (a look per product page)
+
+- `Product.theme` (Mixed, optional) stores **only overrides** of the website theme (Settings `theme`):
+  `{ light?: {colourKey: hex}, dark?: {…}, fontFamily?, headingFont?, fontSize?, headingWeight?, radius?, buttonRadius?, shadow? }`.
+  No `defaultMode` (site-wide). Unset = the page follows the website theme, including later changes to it.
+- `PUT /api/admin/products/:id/theme` `{ theme: {...} | null }` (permission `products:write`, audited). Validated by
+  `productThemeSchema` (same rules as the site theme; unknown colour keys → 400). Empty colour sets are dropped;
+  `{}`/`null` clears it → `{ theme: null }`. The product form's normal `PUT /api/admin/products/:id` never changes it
+  (`productSchema` strips `theme`). `GET /api/public/products/:slug` returns it as `product.theme`.
+- Client: `client/src/site/theme.js` → `mergeThemeOverrides(siteTheme, overrides)`, `themeOverrides(theme, siteTheme)`.
+  `ProductView` calls `usePageTheme(product.theme)` (`site/context.jsx`): the site stylesheet is rebuilt from website
+  theme + overrides in a layout effect while the page is mounted and restored on unmount. The `.dark` block carries
+  the dark overrides, so the dark-mode toggle keeps working. The visual editor preview renders `ProductView`, so it
+  shows the product's saved look too.
+- Admin: `/admin/theme?product=<id>` ("Change the look of:" selector at the top of the Theme builder / Colours & fonts). Starts from website theme +
+  overrides, marks values "Changed for this product", ↺ / "Use the website’s look" per value and "Use the website’s look again"
+  for all; saves `themeOverrides(...)`; preview iframe = `/products/<slug>?preview=1&themePreview=1`.
+- Drag to move: pressing the toolbar's "⠿ Drag" (`data-act="drag"`) and moving the pointer shows a blue drop line
+  between sections (the page scrolls near the top/bottom edge; Escape cancels); dropping sends `mb-move`.
+  Move up / Move down stay for keyboard users.
+- Drag to resize: when a section is selected and has a `.sec-media` element (and the preview is at least 640px
+  wide), a round handle sits on its bottom-right corner. Dragging changes `--sec-img` live in 5 % steps (25–100 %),
+  shows "Picture size: N %", and on release sends `mb-edit` with path `['style','imageSize']`.

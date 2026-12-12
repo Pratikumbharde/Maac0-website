@@ -44,6 +44,9 @@ function toForm(cfg, doc) {
   return cfg.fromDoc ? cfg.fromDoc(form) : form;
 }
 
+/** The on-screen label of the field an error belongs to (never the internal field name). */
+const fieldLabel = (cfg, path) => (path ? allFields(cfg).find((f) => f.name === path || f.name === path.split('.')[0])?.label : '') || '';
+
 const titleOf = (cfg, item) => item?.[cfg.titleField || 'name'] || labelOf(item) || 'Untitled';
 
 export function useUnsavedWarning(dirty) {
@@ -93,7 +96,7 @@ function useRowActions(cfg, reload) {
         if ('approved' in form) form.approved = false;
         created = await api.post(cfg.endpoint, buildPayload(cfg, form));
       }
-      toast.success(`Duplicated as draft`);
+      toast.success('Copy made. It is hidden from the website until you make it live.');
       options.refresh();
       navigate(`/admin/${cfg.key}/${created._id}`);
     } catch (e) {
@@ -105,7 +108,7 @@ function useRowActions(cfg, reload) {
   const remove = async (item, after) => {
     const ok = await confirm({
       title: `Delete ${cfg.singular.toLowerCase()}?`,
-      message: `“${titleOf(cfg, item)}” will be permanently deleted. This cannot be undone.`,
+      message: `“${titleOf(cfg, item)}” will be deleted for good. You can’t undo this.`,
       confirmLabel: 'Delete',
       danger: true,
     });
@@ -151,7 +154,7 @@ function ResourceList({ cfg }) {
         actions={
           canWrite && (
             <Link to="new" className="btn btn-primary">
-              + New {cfg.singular.toLowerCase()}
+              + Add {cfg.singular.toLowerCase()}
             </Link>
           )
         }
@@ -163,7 +166,7 @@ function ResourceList({ cfg }) {
           const opts = f.source ? (options.data?.[f.source] || []).map((o) => ({ value: o._id, label: labelOf(o) })) : f.options;
           return (
             <select key={f.name} className="input w-auto max-w-[220px]" aria-label={f.label} value={filters[f.name] || ''} onChange={(e) => setFilter(f.name, e.target.value)}>
-              <option value="">{f.label}: all</option>
+              <option value="">{f.label}: show all</option>
               {opts.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
@@ -173,10 +176,10 @@ function ResourceList({ cfg }) {
           );
         })}
         {cfg.sortOptions && (
-          <select className="input w-auto" aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}>
+          <select className="input w-auto" aria-label="Order" value={sort} onChange={(e) => setSort(e.target.value)}>
             {cfg.sortOptions.map((o) => (
               <option key={o.value} value={o.value}>
-                Sort: {o.label}
+                Order: {o.label}
               </option>
             ))}
           </select>
@@ -189,17 +192,17 @@ function ResourceList({ cfg }) {
         <LoadingBlock />
       ) : list.data.items.length === 0 ? (
         <EmptyState
-          title={q || Object.values(filters).some(Boolean) ? 'No matches' : `No ${cfg.title.toLowerCase()} yet`}
+          title={q || Object.values(filters).some(Boolean) ? 'Nothing matches your search' : `No ${cfg.title.toLowerCase()} yet`}
           action={
             canWrite &&
             !q && (
               <Link to="new" className="btn btn-primary btn-sm mt-2">
-                Create the first one
+                Add the first one
               </Link>
             )
           }
         >
-          {q || Object.values(filters).some(Boolean) ? 'Try a different search or filter.' : cfg.emptyText}
+          {q || Object.values(filters).some(Boolean) ? 'Try different words, or choose “show all” in the drop-downs.' : cfg.emptyText}
         </EmptyState>
       ) : (
         <div className={cx(list.loading && 'opacity-60 transition-opacity')}>
@@ -212,7 +215,7 @@ function ResourceList({ cfg }) {
                   </th>
                 ))}
                 <th scope="col" className="text-right">
-                  Actions
+                  Options
                 </th>
               </tr>
             </thead>
@@ -240,7 +243,7 @@ function ResourceList({ cfg }) {
                       </Link>
                       {canWrite && cfg.duplicate !== false && (
                         <button className="btn btn-ghost btn-sm" onClick={() => duplicate(item)}>
-                          Duplicate
+                          Make a copy
                         </button>
                       )}
                       {canWrite && (
@@ -322,13 +325,13 @@ function ResourceEditor({ cfg }) {
       setForm(f);
       setSaved(f);
       options.refresh();
-      toast.success(isNew ? `${cfg.singular} created` : 'Changes saved');
+      toast.success(isNew ? `${cfg.singular} added` : 'Your changes are saved');
       if (isNew) navigate(`/admin/${cfg.key}/${doc._id}`, { replace: true });
     } catch (e) {
       onAuthErr(e);
       setErrors(e.fieldErrors || {});
       setErrorList(e.errors?.length ? e.errors : [{ path: '', message: e.message }]);
-      toast.error(e.message || 'Save failed');
+      toast.error(e.message || 'Your changes could not be saved. Please try again.');
       // jump to the first tab that contains an error
       const firstPath = e.errors?.[0]?.path?.split('.')[0];
       const t = firstPath && tabs.find((tb) => (tb.fields || []).some((f) => f.name?.split('.')[0] === firstPath));
@@ -339,7 +342,7 @@ function ResourceEditor({ cfg }) {
   };
 
   const goBack = async () => {
-    if (dirty && !window.confirm('You have unsaved changes. Leave without saving?')) return;
+    if (dirty && !window.confirm('You have changes that are not saved yet. Leave this page and lose them?')) return;
     navigate(`/admin/${cfg.key}`);
   };
 
@@ -353,19 +356,19 @@ function ResourceEditor({ cfg }) {
 
   return (
     <>
-      <Seo title={isNew ? `New ${cfg.singular}` : name} noindex />
+      <Seo title={isNew ? `Add ${cfg.singular.toLowerCase()}` : name} noindex />
       <button type="button" onClick={goBack} className="mb-3 text-sm text-muted hover:text-ink">
-        ← All {cfg.title.toLowerCase()}
+        ← Back to all {cfg.title.toLowerCase()}
       </button>
       <PageHeader
         overline={cfg.singular}
-        title={isNew ? `New ${cfg.singular.toLowerCase()}` : name}
+        title={isNew ? `Add ${cfg.singular.toLowerCase()}` : name}
         description={
           !isNew && (
             <span className="flex flex-wrap items-center gap-2">
               {saved?.status && <StatusBadge status={saved.status} />}
-              {saved?.updatedAt && <span className="text-xs">Updated {timeAgo(saved.updatedAt)}</span>}
-              {dirty && <span className="text-xs font-semibold text-[#b25e09]">● Unsaved changes</span>}
+              {saved?.updatedAt && <span className="text-xs">Last changed {timeAgo(saved.updatedAt)}</span>}
+              {dirty && <span className="text-xs font-semibold text-[#b25e09]">● Changes not saved yet</span>}
             </span>
           )
         }
@@ -374,35 +377,35 @@ function ResourceEditor({ cfg }) {
             {cfg.headerActions?.({ item: saved, isNew })}
             {publicPath && (
               <a className="btn btn-secondary" href={publicPath} target="_blank" rel="noopener noreferrer">
-                {saved?.status === 'published' ? 'View live ↗' : 'Preview ↗'}
+                {saved?.status === 'published' ? 'See it on the website ↗' : 'Preview ↗'}
               </a>
             )}
             {canWrite && hasStatus && !isNew && saved?.status !== 'published' && (
               <Button variant="dark" loading={saving} onClick={() => save({ status: 'published' })}>
-                Save & publish
+                Save and put live
               </Button>
             )}
             {canWrite && hasStatus && !isNew && saved?.status === 'published' && (
               <Button variant="secondary" loading={saving} onClick={() => save({ status: 'draft' })}>
-                Unpublish
+                Hide from website
               </Button>
             )}
             {canWrite && (
               <Button loading={saving} onClick={() => save()} disabled={!dirty && !isNew}>
-                {isNew ? `Create ${cfg.singular.toLowerCase()}` : 'Save changes'}
+                {isNew ? `Add ${cfg.singular.toLowerCase()}` : 'Save changes'}
               </Button>
             )}
           </>
         }
       />
-      {!canWrite && <p className="mb-4 rounded-xl bg-sage p-3 text-sm">You have read-only access to {cfg.title.toLowerCase()}.</p>}
+      {!canWrite && <p className="mb-4 rounded-xl bg-sage p-3 text-sm">You can look at {cfg.title.toLowerCase()} but not change them.</p>}
       {errorList.length > 0 && (
         <div role="alert" className="mb-4 rounded-2xl border border-[#f3c4bf] bg-[#fff4f2] p-4 text-sm text-[#7a1c12]">
-          <strong>Please fix the following:</strong>
+          <strong>Please check these before saving:</strong>
           <ul className="mt-1 list-disc pl-5">
             {errorList.map((e, i) => (
               <li key={i}>
-                {e.path && <code className="mr-1">{e.path}</code>}
+                {fieldLabel(cfg, e.path) && <b className="mr-1">{fieldLabel(cfg, e.path)}:</b>}
                 {e.message}
               </li>
             ))}
@@ -411,7 +414,7 @@ function ResourceEditor({ cfg }) {
       )}
       {tabs.length > 1 && (
         <Tabs
-          tabs={tabs.map((t) => ({ key: t.key, label: t.label, disabled: t.requiresSaved && isNew, disabledReason: 'Save first to enable this tab' }))}
+          tabs={tabs.map((t) => ({ key: t.key, label: t.label, disabled: t.requiresSaved && isNew, disabledReason: 'Save first, then you can open this tab' }))}
           active={activeTab.key}
           onChange={setTab}
         />
@@ -439,7 +442,7 @@ function ResourceEditor({ cfg }) {
               <span />
             )}
             <Button type="submit" loading={saving} disabled={!dirty && !isNew}>
-              {isNew ? `Create ${cfg.singular.toLowerCase()}` : 'Save changes'}
+              {isNew ? `Add ${cfg.singular.toLowerCase()}` : 'Save changes'}
             </Button>
           </div>
         )}
@@ -477,7 +480,7 @@ export const cols = {
     ),
   }),
   status: { key: 'status', label: 'Status', render: (it) => <StatusBadge status={it.status} /> },
-  updated: { key: 'updatedAt', label: 'Updated', render: (it) => <span className="text-muted">{timeAgo(it.updatedAt)}</span> },
+  updated: { key: 'updatedAt', label: 'Last changed', render: (it) => <span className="text-muted">{timeAgo(it.updatedAt)}</span> },
   ref: (key, label, source) => ({
     key,
     label,

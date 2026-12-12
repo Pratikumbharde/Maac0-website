@@ -11,19 +11,19 @@ export const NAV = [
     group: 'Website',
     items: [
       { to: 'pages', label: 'Pages', icon: '▢', perm: 'pages:read' },
-      { to: 'navigation', label: 'Navigation', icon: '☷', perm: 'navigation:read' },
-      { to: 'media', label: 'Media library', icon: '▣', perm: 'media:read' },
-      { to: 'theme', label: 'Theme', icon: '◐', perm: 'settings:read' },
+      { to: 'navigation', label: 'Menus', icon: '☷', perm: 'navigation:read' },
+      { to: 'media', label: 'Pictures & files', icon: '▣', perm: 'media:read' },
+      { to: 'theme', label: 'Colours & fonts', icon: '◐', perm: 'settings:read' },
       { to: 'settings', label: 'Settings', icon: '⚙', perm: 'settings:read' },
     ],
   },
   { group: 'Overview', items: [{ to: 'dashboard', label: 'Dashboard', icon: '⌂', perm: 'dashboard:read' }] },
   {
-    group: 'Catalog',
+    group: 'Products',
     items: [
       { to: 'products', label: 'Products', icon: '▦', perm: 'products:read' },
       { to: 'categories', label: 'Categories', icon: '◇', perm: 'categories:read' },
-      { to: 'product-sections', label: 'Section builder', icon: '☰', perm: 'sections:read' },
+      { to: 'product-sections', label: 'Page sections', icon: '☰', perm: 'sections:read' },
       { to: 'demos', label: 'Demos', icon: '▶', perm: 'demos:read' },
       { to: 'pricing', label: 'Pricing', icon: '₹', perm: 'pricing:read' },
       { to: 'integrations', label: 'Integrations', icon: '⇄', perm: 'integrations:read' },
@@ -39,17 +39,17 @@ export const NAV = [
     ],
   },
   {
-    group: 'Growth',
+    group: 'Customers & Google',
     items: [
-      { to: 'leads', label: 'Leads', icon: '♙', perm: 'leads:read' },
-      { to: 'seo', label: 'SEO', icon: '⌕', perm: 'seo:read' },
+      { to: 'leads', label: 'Enquiries', icon: '♙', perm: 'leads:read' },
+      { to: 'seo', label: 'Google & sharing', icon: '⌕', perm: 'seo:read' },
     ],
   },
   {
-    group: 'System',
+    group: 'Team',
     items: [
-      { to: 'users', label: 'Users & roles', icon: '⚇', perm: 'users:read' },
-      { to: 'audit', label: 'Audit log', icon: '⧗', perm: 'audit:read' },
+      { to: 'users', label: 'Team members', icon: '⚇', perm: 'users:read' },
+      { to: 'audit', label: 'Activity history', icon: '⧗', perm: 'audit:read' },
     ],
   },
 ];
@@ -95,15 +95,15 @@ export default function AdminLayout() {
     };
   }, [menu]);
 
-  if (loading) return <LoadingBlock className="min-h-screen" label="Checking your session…" />;
+  if (loading) return <LoadingBlock className="min-h-screen" label="Checking that you are signed in…" />;
   if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname + location.search }} />;
 
   const sidebar = (
     <nav aria-label="Admin" className="flex h-full flex-col gap-1 overflow-y-auto p-3">
       <div className="mb-3 flex items-center justify-between rounded-2xl border border-white bg-white/80 px-3 py-3 dark:border-line dark:bg-surface">
-        <Link to="/admin/dashboard" aria-label="Admin home">
+        <Link to="/admin/dashboard" aria-label="Admin home page">
           <Logo />
-          <span className="mt-0.5 block text-[10px] text-muted">Content management</span>
+          <span className="mt-0.5 block text-[10px] text-muted">Website admin</span>
         </Link>
         <button className="grid h-9 w-9 place-items-center rounded-full hover:bg-sage lg:hidden" aria-label="Close menu" onClick={() => setDrawer(false)}>
           ×
@@ -141,7 +141,7 @@ export default function AdminLayout() {
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[264px_1fr]">
       <a href="#admin-main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-lime focus:px-4 focus:py-2">
-        Skip to content
+        Skip to main content
       </a>
       <aside className="sticky top-0 hidden h-screen border-r border-white/70 bg-white/40 backdrop-blur lg:block dark:border-line dark:bg-[#16231c]/80">{sidebar}</aside>
       {drawer && (
@@ -159,9 +159,9 @@ export default function AdminLayout() {
           </span>
           <div className="ml-auto flex items-center gap-2">
             <a href="/" target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
-              View site ↗
+              Open website ↗
             </a>
-            <button className="grid h-9 w-9 place-items-center rounded-full border border-line bg-surface" aria-label="Toggle dark mode" onClick={toggleTheme}>
+            <button className="grid h-9 w-9 place-items-center rounded-full border border-line bg-surface" aria-label="Switch between light and dark admin" onClick={toggleTheme}>
               ☾
             </button>
             <div className="relative" ref={menuRef}>
@@ -182,7 +182,7 @@ export default function AdminLayout() {
                     <p className="truncate text-sm font-semibold">{user.name}</p>
                     <p className="truncate text-xs text-muted">{user.email}</p>
                     <p className="mt-1 text-xs">
-                      Role: <strong>{user.role?.name || role || '—'}</strong>
+                      Access level: <strong>{user.role?.name || role || '—'}</strong>
                     </p>
                   </div>
                   <button
@@ -215,7 +215,7 @@ export default function AdminLayout() {
 const PW_FIELDS = [
   { name: 'currentPassword', label: 'Current password', type: 'password', full: true, autoComplete: 'current-password' },
   { name: 'newPassword', label: 'New password', type: 'password', full: true, hint: 'At least 10 characters.' },
-  { name: 'confirm', label: 'Confirm new password', type: 'password', full: true },
+  { name: 'confirm', label: 'Type the new password again', type: 'password', full: true },
 ];
 
 function ChangePassword({ onClose }) {
@@ -225,13 +225,13 @@ function ChangePassword({ onClose }) {
   const [saving, setSaving] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
-    if (form.newPassword.length < 10) return setErrors({ newPassword: 'At least 10 characters' });
-    if (form.newPassword !== form.confirm) return setErrors({ confirm: 'Passwords do not match' });
+    if (form.newPassword.length < 10) return setErrors({ newPassword: 'Use at least 10 characters' });
+    if (form.newPassword !== form.confirm) return setErrors({ confirm: 'The two passwords are not the same' });
     setSaving(true);
     setErrors({});
     try {
       await api.post('/auth/change-password', { currentPassword: form.currentPassword, newPassword: form.newPassword });
-      toast.success('Password changed');
+      toast.success('Your password has been changed');
       onClose();
     } catch (err) {
       setErrors(Object.keys(err.fieldErrors || {}).length ? err.fieldErrors : { currentPassword: err.message });
@@ -248,7 +248,7 @@ function ChangePassword({ onClose }) {
             Cancel
           </Button>
           <Button type="submit" loading={saving}>
-            Update password
+            Save new password
           </Button>
         </div>
       </form>

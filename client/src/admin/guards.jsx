@@ -2,15 +2,15 @@ import { useEffect } from 'react';
 import { ErrorState, LoadingBlock } from '@/components/ui';
 import { useAuth } from './providers';
 
-export function Forbidden({ perm }) {
+export function Forbidden() {
   return (
     <div className="card mx-auto mt-10 max-w-lg p-8 text-center" role="alert">
       <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#f6dcd8] text-xl text-[#7a1c12]" aria-hidden="true">
         ⊘
       </span>
-      <h1 className="mt-3 text-xl font-semibold">Access restricted</h1>
+      <h1 className="mt-3 text-xl font-semibold">You don’t have access to this page</h1>
       <p className="mt-1 text-muted">
-        Your role does not include {perm ? <code className="rounded bg-sage px-1.5">{perm}</code> : 'this permission'}. Ask a Super Admin if you need access.
+        Your account is not allowed to open this part of the admin. Ask the person who manages your team (a Super Admin) to give you access.
       </p>
     </div>
   );
@@ -29,7 +29,7 @@ export function AdminError({ error, onRetry }) {
     if (error?.status === 401) expire();
   }, [error, expire]);
   if (!error) return null;
-  if (error.status === 401) return <LoadingBlock label="Session expired, redirecting…" />;
+  if (error.status === 401) return <LoadingBlock label="You were signed out. Taking you to the sign-in page…" />;
   if (error.status === 403) return <Forbidden />;
   return <ErrorState error={error} onRetry={onRetry} />;
 }
