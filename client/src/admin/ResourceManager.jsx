@@ -153,9 +153,12 @@ function ResourceList({ cfg }) {
         description={cfg.description}
         actions={
           canWrite && (
-            <Link to="new" className="btn btn-primary">
-              + Add {cfg.singular.toLowerCase()}
-            </Link>
+            <>
+              {cfg.listActions?.({ reload: list.reload, canWrite })}
+              <Link to="new" className="btn btn-primary">
+                + Add {cfg.singular.toLowerCase()}
+              </Link>
+            </>
           )
         }
       />
@@ -374,7 +377,7 @@ function ResourceEditor({ cfg }) {
         }
         actions={
           <>
-            {cfg.headerActions?.({ item: saved, isNew })}
+            {cfg.headerActions?.({ item: saved, isNew, canWrite, dirty, reload: () => setReloadKey((k) => k + 1) })}
             {publicPath && (
               <a className="btn btn-secondary" href={publicPath} target="_blank" rel="noopener noreferrer">
                 {saved?.status === 'published' ? 'See it on the website ↗' : 'Preview ↗'}
@@ -398,6 +401,7 @@ function ResourceEditor({ cfg }) {
           </>
         }
       />
+      {cfg.editorNotice?.({ item: saved, isNew })}
       {!canWrite && <p className="mb-4 rounded-xl bg-sage p-3 text-sm">You can look at {cfg.title.toLowerCase()} but not change them.</p>}
       {errorList.length > 0 && (
         <div role="alert" className="mb-4 rounded-2xl border border-[#f3c4bf] bg-[#fff4f2] p-4 text-sm text-[#7a1c12]">

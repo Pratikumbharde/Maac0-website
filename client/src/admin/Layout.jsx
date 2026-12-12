@@ -5,6 +5,7 @@ import { Button, LoadingBlock, cx } from '@/components/ui';
 import { FormFields } from './fields';
 import { Modal } from './ui';
 import { useAuth, useToast } from './providers';
+import { PORTAL_HOME, isProductOwner, useReviewCount } from './portal/shared';
 
 export const NAV = [
   {
@@ -22,6 +23,9 @@ export const NAV = [
     group: 'Products',
     items: [
       { to: 'products', label: 'Products', icon: '▦', perm: 'products:read' },
+      { to: 'reviews', label: 'Waiting for review', icon: '✓', perm: 'products:read', badge: 'reviews' },
+      // Developers connect their own Claude to fill in a product (needs access to team members: it invites people).
+      { to: 'projects', label: 'Projects', icon: '◈', perm: 'users:read' },
       { to: 'categories', label: 'Categories', icon: '◇', perm: 'categories:read' },
       { to: 'product-sections', label: 'Page sections', icon: '☰', perm: 'sections:read' },
       { to: 'demos', label: 'Demos', icon: '▶', perm: 'demos:read' },
@@ -126,6 +130,7 @@ export default function AdminLayout() {
   const [menu, setMenu] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const menuRef = useRef(null);
+  const reviewCount = useReviewCount();
 
   useEffect(() => setDrawer(false), [location.pathname]);
   useEffect(() => {
@@ -168,6 +173,8 @@ export default function AdminLayout() {
 
   if (loading) return <LoadingBlock className="min-h-screen" label="Checking that you are signed in…" />;
   if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname + location.search }} />;
+  // People from a product team only use their product portal.
+  if (isProductOwner(user)) return <Navigate to={PORTAL_HOME} replace />;
 
   const sidebar = (
     <nav aria-label="Admin" className="flex h-full flex-col gap-1 overflow-y-auto p-3">
@@ -204,6 +211,11 @@ export default function AdminLayout() {
                       {i.icon}
                     </span>
                     <span className="min-w-0 flex-1 truncate">{i.label}</span>
+                    {i.badge === 'reviews' && reviewCount > 0 && (
+                      <span className="rounded-full bg-[#dbe9f7] px-2 text-[11px] font-bold text-[#1f3b57]" aria-label={`${reviewCount} waiting`}>
+                        {reviewCount}
+                      </span>
+                    )}
                   </NavLink>
                   <MoveArrows label={i.label} canUp={ii > 0} canDown={ii < items.length - 1} onMove={(d) => moveItem(g.group, items.map((x) => x.to), i.to, d)} className={cx('absolute top-1/2 right-2 -translate-y-1/2', arrowsCls('group-hover/i:opacity-100'))} />
                 </li>
@@ -300,7 +312,7 @@ const PW_FIELDS = [
   { name: 'confirm', label: 'Type the new password again', type: 'password', full: true },
 ];
 
-function ChangePassword({ onClose }) {
+export function ChangePassword({ onClose }) {
   const toast = useToast();
   const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirm: '' });
   const [errors, setErrors] = useState({});

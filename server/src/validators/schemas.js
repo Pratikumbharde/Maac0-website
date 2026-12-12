@@ -343,8 +343,11 @@ export const userCreateSchema = z.object({
   password,
   role: id,
   active: z.boolean().optional(),
+  products: z.array(id).max(50).optional(), // product owners only: the products they look after
 });
 export const userUpdateSchema = userCreateSchema.partial().extend({ password: password.optional().or(z.literal('')) });
+/** "Invite someone": the person chooses their own password from the email. */
+export const userInviteSchema = userCreateSchema.omit({ password: true, active: true });
 export const roleSchema = z.object({
   key: z.string().trim().toLowerCase().regex(/^[a-z0-9_]+$/).max(40),
   name: str(80).min(1),

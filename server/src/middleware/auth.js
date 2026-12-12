@@ -38,7 +38,7 @@ export async function loadUser(req, res, next) {
   const session = await Session.findOne({ tokenHash: sha256(token), expiresAt: { $gt: new Date() } });
   if (!session) return next();
   const user = await User.findById(session.user).populate('role');
-  if (!user || !user.active || !user.role) return next();
+  if (!user || !user.active || user.invitePending || !user.role) return next();
   req.user = user;
   req.permissions = user.role.permissions || [];
   req.sessionId = session._id;

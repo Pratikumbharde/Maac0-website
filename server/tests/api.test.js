@@ -424,3 +424,816 @@ describe('website builder', () => {
     assert.match(res.text, /\/products</);
   });
 });
+
+describe('import a product from its website', () => {
+  let http;
+  let server, base, readOnly, sharp, png;
+  const html = {};
+  const manifest = () => ({
+    name: 'Fixture Pilot',
+    slug: 'fixture-pilot',
+    tagline: 'Plan projects and finish them.',
+    description: 'Fixture Pilot keeps work in one place.\n\n- Boards\n- Reports',
+    logo: 'img/logo.png',
+    coverImage: 'img/cover.png',
+    category: 'Import Tools',
+    maturity: 'beta',
+    tags: ['tasks', 'projects'],
+    cta: { primary: { label: 'Request a demo', url: '/contact?type=demo&product=fixture-pilot' }, secondary: { label: 'Visit website', url: 'https://fixture.example' } },
+    seo: { title: 'Fixture Pilot — tasks', description: 'Plan projects and finish them.' },
+    features: { heading: 'Everything you need', items: [{ icon: '▦', title: 'Boards', description: 'Drag tasks.' }, { title: 'Reports', description: 'One click.' }] },
+    steps: [{ title: 'Create', description: 'Make a project.' }, { title: 'Track', description: 'Watch it move.' }],
+    faq: [{ question: 'Is it real?', answer: 'No, it is a test.' }],
+    banner: { heading: 'Try Fixture Pilot', body: 'Book a walkthrough.' },
+  });
+  html.manifestSite = `<!doctype html><html><head><title>Fixture Pilot</title><link rel="maac0-manifest" href="maac0.json"></head><body><h1>Fixture Pilot</h1></body></html>`;
+  html.plain = `<!doctype html><html><head>
+    <title>PlainApp — Invoices without the pain</title>
+    <meta name="description" content="PlainApp sends invoices and chases payments for you.">
+    <meta property="og:title" content="PlainApp — invoicing">
+    <meta property="og:image" content="/p/cover.png">
+    <link rel="icon" href="/p/favicon.ico">
+    <link rel="apple-touch-icon" href="/p/icon.png">
+    <script>window.evil = 1</script>
+  </head><body>
+    <header><a href="#">Home</a></header>
+    <main>
+      <section><h1>Invoices<br>without the pain</h1><p class="lead">PlainApp sends invoices, reminds customers and records payments so you get paid on time.</p>
+        <a href="https://plainapp.example/demo">Book a demo</a> <a href="#features">See features</a></section>
+      <section id="features"><h2>Features</h2>
+        <div class="card"><h3>Smart reminders</h3><p>Polite emails before and after the due date.</p></div>
+        <div class="card"><h3>Online payments</h3><p>Customers pay by card or bank transfer.</p></div>
+        <div class="card"><h3>Reports</h3><p>See who owes what at a glance.</p></div>
+      </section>
+      <section id="how-it-works"><h2>How it works</h2><ol>
+        <li><h3>Connect</h3><p>Link your bank.</p></li><li><h3>Send</h3><p>Send the first invoice.</p></li></ol></section>
+      <section id="faq"><h2>FAQ</h2>
+        <details><summary>Is there a free plan?</summary><p>Yes, for up to 5 invoices a month.</p></details>
+        <details><summary>Can I cancel?</summary><p>Any time.</p></details></section>
+      <div class="cta"><h2>Get paid faster</h2><p>Start today.</p><a href="https://plainapp.example/signup">Sign up free</a></div>
+    </main></body></html>`;
+
+  before(async () => {
+    http = await import('node:http');
+    process.env.IMPORT_ALLOW_PRIVATE = '1';
+    sharp = (await import('sharp')).default;
+    png = await sharp({ create: { width: 640, height: 400, channels: 3, background: '#3b5bdb' } }).png().toBuffer();
+    server = http.createServer((req, res) => {
+      const p = req.url.split('?')[0];
+      const send = (status, type, body) => { res.writeHead(status, { 'content-type': type }); res.end(body); };
+      if (p === '/m/' || p === '/m') return send(200, 'text/html; charset=utf-8', html.manifestSite);
+      if (p === '/m/maac0.json') return send(200, 'application/json', JSON.stringify(manifest()));
+      if (p === '/m/img/logo.png' || p === '/m/img/cover.png' || p === '/p/cover.png' || p === '/p/icon.png') return send(200, 'image/png', png);
+      if (p === '/p/' || p === '/p') return send(200, 'text/html', html.plain);
+      if (p === '/notimage.png') return send(200, 'text/html', '<p>not an image</p>');
+      if (p === '/hop') { res.writeHead(302, { location: '/p/' }); return res.end(); }
+      if (p === '/big') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(`<html>${'x'.repeat(2 * 1024 * 1024 + 10)}</html>`); return; }
+      return send(404, 'text/html', '<h1>Not found</h1>');
+    });
+    await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+    base = `http://127.0.0.1:${server.address().port}`;
+    const role = await M.Role.findOne({ key: 'sales_manager' });
+    await admin.post('/api/admin/users').send({ name: 'Read Only', email: 'readonly@test.local', password: 'readonly-password-1', role: String(role._id) });
+    readOnly = await login('readonly@test.local', 'readonly-password-1');
+    await admin.post('/api/admin/categories').send({ name: 'Import Tools' });
+  });
+  after(async () => {
+    delete process.env.IMPORT_ALLOW_PRIVATE;
+    await new Promise((ok) => server.close(ok));
+  });
+
+  let fromManifest;
+  test('reads a project from its maac0.json manifest (linked from the page)', async () => {
+    const res = await admin.post('/api/admin/import/read').send({ url: `${base}/m/` });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    fromManifest = res.body;
+    assert.equal(res.body.source, 'manifest');
+    assert.equal(res.body.product.name, 'Fixture Pilot');
+    assert.equal(res.body.product.maturity, 'beta');
+    assert.equal(res.body.product.category, 'Import Tools');
+    assert.equal(res.body.images.logo, `${base}/m/img/logo.png`); // relative to the manifest
+    assert.deepEqual(res.body.sections.map((s) => s.type), ['featuresGrid', 'workflow', 'faq', 'cta']);
+    assert.equal(res.body.sections[3].data.primaryCta.url, '/contact?type=demo&product=fixture-pilot');
+    assert.equal(await M.Product.countDocuments({ name: 'Fixture Pilot' }), 0); // read saves nothing
+  });
+
+  test('reads a plain HTML page conservatively, following redirects', async () => {
+    const res = await admin.post('/api/admin/import/read').send({ url: `${base}/hop` });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const r = res.body;
+    assert.equal(r.source, 'page');
+    assert.equal(r.finalUrl, `${base}/p/`);
+    assert.equal(r.product.name, 'PlainApp');
+    assert.equal(r.product.tagline, 'PlainApp sends invoices and chases payments for you.');
+    assert.match(r.product.description, /get paid on time/);
+    assert.equal(r.images.logo, `${base}/p/icon.png`); // .ico skipped
+    assert.equal(r.images.coverImage, `${base}/p/cover.png`);
+    assert.equal(r.product.demoUrl, 'https://plainapp.example/demo');
+    assert.equal(r.product.cta.primary.label, 'Book a demo');
+    assert.equal(r.product.cta.secondary.url, 'https://plainapp.example/signup');
+    const byType = Object.fromEntries(r.sections.map((s) => [s.type, s.data]));
+    assert.deepEqual(byType.featuresGrid.items.map((i) => i.title), ['Smart reminders', 'Online payments', 'Reports']);
+    assert.deepEqual(byType.workflow.steps.map((i) => i.title), ['Connect', 'Send']);
+    assert.equal(byType.faq.items.length, 2);
+    assert.equal(byType.cta.heading, 'Get paid faster');
+    assert.ok(r.warnings.some((w) => /category/i.test(w)));
+    assert.ok(!JSON.stringify(r).includes('evil'));
+  });
+
+  test('pages over 2 MB and missing pages give a plain message', async () => {
+    const big = await admin.post('/api/admin/import/read').send({ url: `${base}/big` });
+    assert.equal(big.status, 400);
+    assert.match(big.body.message, /too large/);
+    const missing = await admin.post('/api/admin/import/read').send({ url: `${base}/nothing-here` });
+    assert.equal(missing.status, 400);
+    assert.match(missing.body.message, /404/);
+  });
+
+  let created;
+  test('apply creates a hidden product with published sections, stored pictures and a unique slug', async () => {
+    const res = await admin.post('/api/admin/import/apply').send({ ...fromManifest, url: `${base}/m/` });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.created, true);
+    assert.equal(res.body.sectionsAs, 'published');
+    created = await M.Product.findById(res.body.productId).populate('category').lean();
+    assert.equal(created.status, 'draft');
+    assert.equal(created.slug, 'fixture-pilot');
+    assert.equal(created.category.name, 'Import Tools');
+    assert.equal(created.source.method, 'manifest');
+    assert.equal(created.source.url, `${base}/m/`);
+    assert.match(created.logo, /^\/uploads\/.+\.webp$/);
+    assert.match(created.coverImage, /^\/uploads\/.+\.webp$/);
+    assert.equal(await M.Media.countDocuments({ url: { $in: [created.logo, created.coverImage] } }), 2);
+    const secs = await M.Section.find({ ownerType: 'Product', owner: created._id }).sort({ order: 1 }).lean();
+    assert.deepEqual(secs.map((s) => s.type), ['featuresGrid', 'workflow', 'faq', 'cta']);
+    assert.equal((await request(app).get(`/api/public/products/${created.slug}`)).status, 404); // hidden from visitors
+
+    const again = await admin.post('/api/admin/import/apply').send({ ...fromManifest, url: `${base}/m/`, images: {}, product: { ...fromManifest.product, category: 'No Such Category', status: 'published' } });
+    assert.equal(again.status, 201, JSON.stringify(again.body));
+    assert.equal(again.body.slug, 'fixture-pilot-2');
+    assert.ok(again.body.warnings.some((w) => /No Such Category/.test(w)));
+    const second = await M.Product.findById(again.body.productId).lean();
+    assert.equal(second.status, 'draft'); // never created live
+    assert.equal(second.category, undefined);
+    assert.equal(second.cta.primary.url, '/contact?type=demo&product=fixture-pilot-2'); // the demo button follows the new address
+  });
+
+  test('apply with productId updates only the chosen fields, puts sections in the editor draft and keeps the status', async () => {
+    const made = await admin.post('/api/admin/products').send({ name: 'Existing Pilot', tagline: 'Old words', description: 'Keep me', status: 'published', maturity: 'live' });
+    assert.equal(made.status, 201);
+    const id = made.body._id;
+    await admin.post('/api/admin/sections').send({ ownerType: 'Product', owner: id, type: 'richText', data: { heading: 'Our own text', body: 'x' } });
+    const body = { ...fromManifest, url: `${base}/m/`, productId: id, include: { fields: ['tagline', 'maturity'], images: false, sections: true } };
+    const res = await admin.post('/api/admin/import/apply').send(body);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.created, false);
+    assert.equal(res.body.sectionsAs, 'draft');
+    const p = await M.Product.findById(id).lean();
+    assert.equal(p.tagline, 'Plan projects and finish them.');
+    assert.equal(p.maturity, 'beta');
+    assert.equal(p.name, 'Existing Pilot');
+    assert.equal(p.description, 'Keep me');
+    assert.equal(p.status, 'published');
+    assert.equal(p.logo, undefined);
+    assert.equal(p.source.method, 'manifest');
+    const live = await M.Section.find({ ownerType: 'Product', owner: id }).lean();
+    assert.deepEqual(live.map((s) => s.type), ['richText']); // nothing published
+    const draft = await M.BuilderDraft.findOne({ ownerType: 'Product', owner: id }).lean();
+    assert.deepEqual(draft.sections.map((s) => s.type), ['richText', 'featuresGrid', 'workflow', 'faq', 'cta']);
+    // Updating again replaces the imported sections instead of adding them twice.
+    assert.equal((await admin.post('/api/admin/import/apply').send(body)).status, 200);
+    const draft2 = await M.BuilderDraft.findOne({ ownerType: 'Product', owner: id }).lean();
+    assert.equal(draft2.sections.length, 5);
+    // The website's demo link (product=fixture-pilot) is pointed at this product's own address.
+    assert.equal((await admin.post('/api/admin/import/apply').send({ ...body, include: { fields: ['cta'], images: false, sections: true } })).status, 200);
+    const p2 = await M.Product.findById(id).lean();
+    assert.equal(p2.cta.primary.url, '/contact?type=demo&product=existing-pilot');
+    const draft3 = await M.BuilderDraft.findOne({ ownerType: 'Product', owner: id }).lean();
+    assert.equal(draft3.sections.find((s) => s.type === 'cta').data.primaryCta.url, '/contact?type=demo&product=existing-pilot');
+  });
+
+  test('invalid section data is rejected with the field path', async () => {
+    const res = await admin.post('/api/admin/import/apply').send({ url: `${base}/m/`, product: { name: 'Bad Sections' }, sections: [{ type: 'faq', data: { items: [{ question: 'Q?' }] } }] });
+    assert.equal(res.status, 400);
+    assert.ok(res.body.errors.some((e) => e.path.startsWith('sections.0.data.items.0')));
+    assert.equal(await M.Product.countDocuments({ name: 'Bad Sections' }), 0);
+  });
+
+  test('a picture link that is not a picture becomes a warning, not a failure', async () => {
+    const res = await admin.post('/api/admin/import/apply').send({ url: `${base}/p/`, product: { name: 'No Picture' }, images: { logo: `${base}/notimage.png` } });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.ok(res.body.warnings.some((w) => /logo could not be copied/.test(w)));
+  });
+
+  test('read-only roles cannot import', async () => {
+    assert.equal((await readOnly.post('/api/admin/import/read').send({ url: `${base}/p/` })).status, 403);
+    assert.equal((await readOnly.post('/api/admin/import/apply').send({ url: `${base}/p/`, product: { name: 'Nope' } })).status, 403);
+  });
+
+  test('SSRF: only public http(s) links are fetched', async () => {
+    const { isPrivateIp, allowPrivateForTests } = await import('../src/lib/safeFetch.js');
+    for (const ip of ['127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fe80::1', 'fd00::1', '::ffff:127.0.0.1', '::ffff:7f00:1']) {
+      assert.equal(isPrivateIp(ip), true, ip);
+    }
+    for (const ip of ['8.8.8.8', '76.76.21.21', '2606:4700:4700::1111']) assert.equal(isPrivateIp(ip), false, ip);
+
+    for (const url of ['ftp://example.com/x', 'file:///etc/passwd', 'javascript:alert(1)', 'gopher://example.com']) {
+      const res = await admin.post('/api/admin/import/read').send({ url });
+      assert.equal(res.status, 400, url);
+      assert.match(res.body.message, /https:\/\//);
+    }
+    process.env.IMPORT_ALLOW_PRIVATE = '0';
+    try {
+      for (const url of ['http://10.0.0.1/', 'http://169.254.169.254/latest/meta-data/', 'http://127.0.0.1/', 'http://localhost/', 'http://[::1]/', 'http://user:pw@example.com/']) {
+        const res = await admin.post('/api/admin/import/read').send({ url });
+        assert.equal(res.status, 400, url);
+      }
+      const local = await admin.post('/api/admin/import/read').send({ url: `${base}/p/` });
+      assert.equal(local.status, 400); // the fixture server itself is loopback
+      const img = await admin.post('/api/admin/import/apply').send({ url: 'https://example.com/', product: { name: 'Blocked Picture' }, images: { logo: 'http://127.0.0.1/logo.png' } });
+      assert.equal(img.status, 201);
+      assert.ok(img.body.warnings.some((w) => /logo could not be copied/.test(w)));
+    } finally {
+      process.env.IMPORT_ALLOW_PRIVATE = '1';
+    }
+    // The test allowance is ignored outside NODE_ENV=test.
+    process.env.NODE_ENV = 'production';
+    try {
+      assert.equal(allowPrivateForTests(), false);
+      const res = await admin.post('/api/admin/import/read').send({ url: 'http://127.0.0.1/' });
+      assert.equal(res.status, 400);
+      assert.match(res.body.message, /private or internal/);
+    } finally {
+      process.env.NODE_ENV = 'test';
+    }
+  });
+});
+
+// ---------------- product owner portal: invitations, forgot password, scoping, review ----------------
+const mailer = await import('../src/lib/mailer.js');
+const { sha256 } = await import('../src/lib/util.js');
+const { default: portalEnv } = await import('../src/config/env.js'); // LEAD_NOTIFY_TO (from .env) also gets review emails
+const lastMailTo = (email) => [...mailer.outbox].reverse().find((m) => m.to.includes(email));
+const tokenFrom = (link) => new URL(link).searchParams.get('token');
+const csrf = (req) => req.set('X-Requested-With', 'fetch');
+
+describe('product owner portal', () => {
+  let ownerRole, taskpilot, other, owner, ownerId, ownerToken;
+  const OWNER = 'asha@taskpilot.test';
+
+  before(async () => {
+    ownerRole = await M.Role.findOne({ key: 'product_owner' });
+    assert.ok(ownerRole, 'built-in Product owner access level exists');
+    taskpilot = (await admin.post('/api/admin/products').send({ name: 'TaskPilot', tagline: 'Old tagline', status: 'draft', maturity: 'beta' })).body;
+    other = (await admin.post('/api/admin/products').send({ name: 'Other Product', status: 'published' })).body;
+    // An existing feature section whose heading and look must survive approval.
+    const sec = await admin.post('/api/admin/sections').send({ ownerType: 'Product', owner: taskpilot._id, type: 'featuresGrid', data: { heading: 'Why teams love it', style: { tone: 'muted' }, items: [{ title: 'Old feature' }] } });
+    assert.equal(sec.status, 201, JSON.stringify(sec.body));
+    await admin.post('/api/admin/sections').send({ ownerType: 'Product', owner: taskpilot._id, type: 'hero', data: { heading: 'TaskPilot' } });
+  });
+
+  test('invite: product owner needs a product; email is sent with a one-time link; token stored hashed for 7 days', async () => {
+    const noProduct = await admin.post('/api/admin/users/invite').send({ name: 'Asha', email: OWNER, role: String(ownerRole._id) });
+    assert.equal(noProduct.status, 400);
+    const res = await admin.post('/api/admin/users/invite').send({ name: 'Asha Rao', email: OWNER, role: String(ownerRole._id), products: [taskpilot._id] });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    ownerId = res.body.user._id;
+    // SMTP is not set up in tests: the admin gets the link to pass on, and the message is still composed.
+    assert.equal(res.body.emailSent, false);
+    assert.equal(res.body.reason, 'not_configured');
+    assert.match(res.body.link, /\/account\/set-password\?token=/);
+    const mail = lastMailTo(OWNER);
+    assert.match(mail.subject, /You've been invited to add TaskPilot to the MAAC0 website — Set your password/);
+    assert.ok(mail.html.includes(res.body.link.replace(/&/g, '&amp;')));
+    const token = tokenFrom(res.body.link);
+    const stored = await M.AuthToken.findOne({ user: ownerId }).lean();
+    assert.equal(stored.tokenHash, sha256(token));
+    assert.notEqual(stored.tokenHash, token);
+    assert.equal(stored.purpose, 'invite');
+    const days = (new Date(stored.expiresAt) - Date.now()) / 86400000;
+    assert.ok(days > 6.9 && days <= 7, String(days));
+    const u = await M.User.findById(ownerId).lean();
+    assert.equal(u.invitePending, true);
+    assert.equal(u.passwordHash, undefined);
+    // Duplicate email
+    assert.equal((await admin.post('/api/admin/users/invite').send({ name: 'Again', email: OWNER, role: String(ownerRole._id), products: [taskpilot._id] })).status, 409);
+    assert.ok(await M.AuditLog.exists({ action: 'invite', resourceId: ownerId }));
+  });
+
+  test('resend replaces the link; set password works once, then sign-in works', async () => {
+    const first = (await M.AuthToken.findOne({ user: ownerId }).lean()).tokenHash;
+    const again = await admin.post(`/api/admin/users/${ownerId}/resend-invite`);
+    assert.equal(again.status, 200, JSON.stringify(again.body));
+    ownerToken = tokenFrom(again.body.link);
+    assert.notEqual(sha256(ownerToken), first);
+    assert.equal(await M.AuthToken.countDocuments({ user: ownerId }), 1); // the old link no longer works
+    assert.ok(await M.AuditLog.exists({ action: 'resend_invite', resourceId: ownerId }));
+
+    // Not able to sign in before choosing a password.
+    assert.equal((await csrf(request(app).post('/api/auth/login')).send({ email: OWNER, password: 'anything-long-1' })).status, 401);
+
+    const info = await request(app).get(`/api/auth/password-link?token=${ownerToken}`);
+    assert.equal(info.status, 200);
+    assert.deepEqual(info.body.products, ['TaskPilot']);
+    assert.equal(info.body.purpose, 'invite');
+    assert.equal((await request(app).get('/api/auth/password-link?token=not-a-real-token-at-all-123')).status, 410);
+
+    assert.equal((await csrf(request(app).post('/api/auth/set-password')).send({ token: ownerToken, password: 'short' })).status, 400);
+    const set = await csrf(request(app).post('/api/auth/set-password')).send({ token: ownerToken, password: 'asha-password-1' });
+    assert.equal(set.status, 200, JSON.stringify(set.body));
+    assert.equal(set.body.user.home, '/admin/my-products');
+    assert.match(set.headers['set-cookie'][0], /sid=/);
+    assert.equal((await csrf(request(app).post('/api/auth/set-password')).send({ token: ownerToken, password: 'asha-password-2' })).status, 410); // single use
+    assert.ok(await M.AuditLog.exists({ action: 'set_password', resourceId: ownerId }));
+    owner = await login(OWNER, 'asha-password-1');
+    const me = await owner.get('/api/auth/me');
+    assert.equal(me.body.user.role.key, 'product_owner');
+    assert.deepEqual(me.body.user.products.map(String), [taskpilot._id]);
+    // Accepted invitations cannot be resent or cancelled.
+    assert.equal((await admin.post(`/api/admin/users/${ownerId}/cancel-invite`)).status, 400);
+  });
+
+  test('expired links are refused; cancelling an invitation removes the person and the link', async () => {
+    const role = await M.Role.findOne({ key: 'content_manager' });
+    const inv = await admin.post('/api/admin/users/invite').send({ name: 'Cancel Me', email: 'cancel@test.local', role: String(role._id) });
+    assert.equal(inv.status, 201);
+    assert.match(lastMailTo('cancel@test.local').subject, /invited to the MAAC0 website admin/);
+    const token = tokenFrom(inv.body.link);
+    await M.AuthToken.updateOne({ tokenHash: sha256(token) }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    assert.equal((await csrf(request(app).post('/api/auth/set-password')).send({ token, password: 'cancel-password-1' })).status, 410);
+    const res = await admin.post(`/api/admin/users/${inv.body.user._id}/cancel-invite`);
+    assert.equal(res.status, 200);
+    assert.equal(await M.User.exists({ email: 'cancel@test.local' }), null);
+    assert.equal(await M.AuthToken.countDocuments({ user: inv.body.user._id }), 0);
+    assert.ok(await M.AuditLog.exists({ action: 'cancel_invite', resourceId: inv.body.user._id }));
+  });
+
+  test('forgot password: same answer for unknown emails, link works once and ends other sessions', async () => {
+    const before = mailer.outbox.length;
+    const unknown = await csrf(request(app).post('/api/auth/forgot-password')).send({ email: 'nobody@test.local' });
+    const known = await csrf(request(app).post('/api/auth/forgot-password')).send({ email: OWNER });
+    assert.equal(unknown.status, 200);
+    assert.equal(known.status, 200);
+    assert.deepEqual(unknown.body, known.body); // never reveals whether an account exists
+    assert.equal(mailer.outbox.length, before + 1);
+    const mail = lastMailTo(OWNER);
+    assert.match(mail.subject, /Choose a new password/);
+    const token = mail.text.match(/token=([\w-]+)/)[1];
+    const stored = await M.AuthToken.findOne({ tokenHash: sha256(token) }).lean();
+    assert.equal(stored.purpose, 'reset');
+    assert.ok((new Date(stored.expiresAt) - Date.now()) / 60000 <= 60);
+
+    const otherSession = await login(OWNER, 'asha-password-1');
+    const res = await csrf(request(app).post('/api/auth/set-password')).send({ token, password: 'asha-password-new' });
+    assert.equal(res.status, 200);
+    assert.equal((await otherSession.get('/api/auth/me')).status, 401); // other sessions ended
+    assert.equal((await csrf(request(app).post('/api/auth/set-password')).send({ token, password: 'asha-password-xyz' })).status, 410);
+    assert.equal((await csrf(request(app).post('/api/auth/login')).send({ email: OWNER, password: 'asha-password-1' })).status, 401);
+    owner = await login(OWNER, 'asha-password-new');
+  });
+
+  test('a product owner can only reach their own product, the portal and picture upload', async () => {
+    const list = await owner.get('/api/admin/portal/products');
+    assert.equal(list.status, 200);
+    assert.deepEqual(list.body.items.map((p) => p.name), ['TaskPilot']);
+    assert.equal(list.body.items[0].submission.label, 'Not started');
+    assert.equal((await owner.get(`/api/admin/portal/products/${other._id}`)).status, 403);
+    assert.equal((await owner.put(`/api/admin/portal/products/${other._id}`).send({ data: { name: 'Hacked' } })).status, 403);
+    assert.equal((await owner.post(`/api/admin/portal/products/${other._id}/submit`).send({ data: { name: 'Hacked', tagline: 'x' } })).status, 403);
+    for (const url of ['/api/admin/products', `/api/admin/products/${taskpilot._id}`, '/api/admin/settings', '/api/admin/users', '/api/admin/options', '/api/admin/dashboard', `/api/admin/sections?ownerType=Product&owner=${taskpilot._id}`, '/api/admin/reviews', `/api/admin/builder/Product/${taskpilot._id}`, '/api/admin/audit']) {
+      assert.equal((await owner.get(url)).status, 403, url);
+    }
+    assert.equal((await owner.put(`/api/admin/products/${taskpilot._id}`).send({ name: 'x' })).status, 403);
+    assert.equal((await owner.post(`/api/admin/builder/Product/${taskpilot._id}/publish`).send({ sections: [] })).status, 403);
+    assert.equal((await owner.post(`/api/admin/reviews/${taskpilot._id}/approve`).send({ mode: 'live' })).status, 403);
+    assert.equal((await owner.put('/api/admin/settings').send({ siteName: 'x' })).status, 403);
+    // Pictures: upload works, and the library only shows their own uploads.
+    const sharp = (await import('sharp')).default;
+    const png = await sharp({ create: { width: 400, height: 300, channels: 3, background: '#88aaff' } }).png().toBuffer();
+    const adminPic = await admin.post('/api/admin/media/upload').attach('files', png, 'admin.png');
+    assert.equal(adminPic.status, 201);
+    const up = await owner.post('/api/admin/media/upload').attach('files', png, 'taskpilot-board.png');
+    assert.equal(up.status, 201, JSON.stringify(up.body));
+    const media = await owner.get('/api/admin/media');
+    assert.equal(media.status, 200);
+    assert.deepEqual(media.body.items.map((m) => m._id), [up.body.items[0]._id]);
+    assert.equal((await owner.del(`/api/admin/media/${adminPic.body.items[0]._id}`)).status, 403);
+  });
+
+  let shot;
+  test('save draft does not touch the product; send for review checks the form and emails reviewers', async () => {
+    const open = await owner.get(`/api/admin/portal/products/${taskpilot._id}`);
+    assert.equal(open.status, 200);
+    assert.equal(open.body.form.name, 'TaskPilot');
+    assert.equal(open.body.form.tagline, 'Old tagline');
+    assert.deepEqual(open.body.form.features.map((f) => f.title), ['Old feature']); // pre-filled from its sections
+    shot = (await owner.get('/api/admin/media')).body.items[0].url;
+    const data = {
+      ...open.body.form,
+      tagline: 'Plan, assign and track team work in one place.',
+      description: 'TaskPilot helps small teams plan work.',
+      websiteUrl: 'https://taskpilot.example.com',
+      features: [{ icon: '✓', title: 'Boards', description: 'Drag tasks between columns.' }, { title: 'Reminders', description: 'Never miss a due date.' }, { title: '', description: '' }],
+      steps: [{ title: 'Create a board', description: '' }, { title: 'Invite your team', description: '' }],
+      faq: [{ question: 'Is there a free plan?', answer: 'Yes, for up to 5 people.' }],
+      screenshots: [{ image: shot, caption: 'The board view' }],
+      banner: { heading: 'Ready to try TaskPilot?', body: 'Start in two minutes.' },
+      cta: { primary: { label: 'Start free', url: 'https://taskpilot.example.com/signup' }, secondary: { label: '', url: '' } },
+      tags: ['tasks', 'teams'],
+      maturity: 'live',
+    };
+    const saved = await owner.put(`/api/admin/portal/products/${taskpilot._id}`).send({ data });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal(saved.body.submission.label, 'Draft saved');
+    assert.equal(saved.body.form.features.length, 2); // the empty row is dropped
+    const live = (await admin.get(`/api/admin/products/${taskpilot._id}`)).body;
+    assert.equal(live.tagline, 'Old tagline');
+    assert.equal(live.submission, undefined); // never sent with the product
+    // Bad input is refused, and send for review needs the basics.
+    assert.equal((await owner.put(`/api/admin/portal/products/${taskpilot._id}`).send({ data: { ...data, websiteUrl: 'javascript:alert(1)' } })).status, 400);
+    const missing = await owner.post(`/api/admin/portal/products/${taskpilot._id}/submit`).send({ data: { ...data, tagline: '', faq: [{ question: 'Q?', answer: '' }] } });
+    assert.equal(missing.status, 400);
+    assert.deepEqual(missing.body.errors.map((e) => e.path).sort(), ['faq.0.answer', 'tagline']);
+
+    const before = mailer.outbox.length;
+    const sent = await owner.post(`/api/admin/portal/products/${taskpilot._id}/submit`).send({ data });
+    assert.equal(sent.status, 200, JSON.stringify(sent.body));
+    assert.equal(sent.body.submission.label, 'Waiting for review');
+    // Nobody in Settings → enquiry emails (and no LEAD_NOTIFY_TO), so the Super Admins are told.
+    const note = mailer.outbox.slice(before).find((m) => /waiting for your review/.test(m.subject));
+    assert.ok(note);
+    assert.deepEqual(note.to, portalEnv.leadNotifyTo.length ? portalEnv.leadNotifyTo : ['root@test.local']);
+    // Locked while waiting; taking it back unlocks it.
+    assert.equal((await owner.put(`/api/admin/portal/products/${taskpilot._id}`).send({ data })).status, 409);
+    assert.equal((await owner.post(`/api/admin/portal/products/${taskpilot._id}/withdraw`)).body.submission.label, 'Draft saved');
+    // With people in Settings, they get the email instead.
+    await admin.put('/api/admin/settings').send({ leadNotifyEmails: ['reviews@test.local'] });
+    assert.equal((await owner.post(`/api/admin/portal/products/${taskpilot._id}/submit`).send({ data })).status, 200);
+    assert.deepEqual(lastMailTo('reviews@test.local').to, ['reviews@test.local', ...portalEnv.leadNotifyTo]);
+    await admin.put('/api/admin/settings').send({ leadNotifyEmails: [] });
+  });
+
+  test('ask for changes: the owner sees the note and gets an email', async () => {
+    const list = await admin.get('/api/admin/reviews');
+    assert.equal(list.body.count, 1);
+    assert.equal(list.body.items[0].by.email, OWNER);
+    const review = await admin.get(`/api/admin/reviews/${taskpilot._id}`);
+    assert.equal(review.status, 200);
+    assert.equal(review.body.current.tagline, 'Old tagline');
+    assert.equal(review.body.submitted.tagline, 'Plan, assign and track team work in one place.');
+    assert.equal((await admin.post(`/api/admin/reviews/${taskpilot._id}/request-changes`).send({ note: '' })).status, 400);
+    const res = await admin.post(`/api/admin/reviews/${taskpilot._id}/request-changes`).send({ note: 'Please add a second screenshot.' });
+    assert.equal(res.status, 200);
+    const mine = (await owner.get('/api/admin/portal/products')).body.items[0];
+    assert.equal(mine.submission.status, 'changes_requested');
+    assert.equal(mine.submission.note, 'Please add a second screenshot.');
+    const mail = lastMailTo(OWNER);
+    assert.match(mail.subject, /TaskPilot: please make a few changes/);
+    assert.match(mail.text, /Please add a second screenshot\./);
+    assert.equal((await admin.get('/api/admin/reviews')).body.count, 0);
+    assert.equal((await admin.post(`/api/admin/reviews/${taskpilot._id}/approve`).send({ mode: 'live' })).status, 409); // nothing waiting
+  });
+
+  test('approve and put live: fields and sections are filled in, visibility stays the same', async () => {
+    const form = (await owner.get(`/api/admin/portal/products/${taskpilot._id}`)).body.form;
+    form.screenshots.push({ image: shot, caption: 'Second view' });
+    assert.equal((await owner.post(`/api/admin/portal/products/${taskpilot._id}/submit`).send({ data: form })).status, 200);
+    const res = await admin.post(`/api/admin/reviews/${taskpilot._id}/approve`).send({ mode: 'live' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const p = (await admin.get(`/api/admin/products/${taskpilot._id}`)).body;
+    assert.equal(p.tagline, 'Plan, assign and track team work in one place.');
+    assert.equal(p.maturity, 'live');
+    assert.equal(p.websiteUrl, 'https://taskpilot.example.com');
+    assert.deepEqual(p.tags, ['tasks', 'teams']);
+    assert.equal(p.cta.primary.label, 'Start free');
+    assert.equal(p.status, 'draft'); // visibility never changes
+    const secs = await M.Section.find({ ownerType: 'Product', owner: taskpilot._id }).sort({ order: 1 }).lean();
+    assert.deepEqual(secs.map((s) => s.type), ['featuresGrid', 'hero', 'gallery', 'workflow', 'faq', 'cta']);
+    const fg = secs[0];
+    assert.equal(fg.data.heading, 'Why teams love it'); // kept
+    assert.equal(fg.data.style.tone, 'muted'); // kept
+    assert.deepEqual(fg.data.items.map((i) => i.title), ['Boards', 'Reminders']);
+    assert.equal(secs.find((s) => s.type === 'gallery').data.items.length, 2);
+    assert.deepEqual(secs.find((s) => s.type === 'workflow').data.steps.map((s) => s.title), ['Create a board', 'Invite your team']);
+    const cta = secs.find((s) => s.type === 'cta').data;
+    assert.equal(cta.heading, 'Ready to try TaskPilot?');
+    assert.equal(cta.primaryCta.url, 'https://taskpilot.example.com/signup');
+    assert.match(lastMailTo(OWNER).subject, /Your changes to TaskPilot were approved/);
+    assert.equal((await owner.get('/api/admin/portal/products')).body.items[0].submission.label, 'Approved');
+    assert.ok(await M.ContentVersion.exists({ ownerType: 'Product', owner: taskpilot._id })); // a restore point in "Versions"
+    assert.equal(await M.BuilderDraft.exists({ ownerType: 'Product', owner: taskpilot._id }), null);
+  });
+
+  test('approve, check the page first: section changes wait in the page editor draft', async () => {
+    const form = (await owner.get(`/api/admin/portal/products/${taskpilot._id}`)).body.form;
+    assert.equal(form.tagline, 'Plan, assign and track team work in one place.'); // starts from the approved product
+    form.features = [{ icon: '', title: 'Calendar', description: 'See every due date.' }];
+    form.tagline = 'Team work, sorted.';
+    assert.equal((await owner.post(`/api/admin/portal/products/${taskpilot._id}/submit`).send({ data: form })).status, 200);
+    const res = await admin.post(`/api/admin/reviews/${taskpilot._id}/approve`).send({ mode: 'draft' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.editUrl, `/admin/builder/Product/${taskpilot._id}`);
+    const live = await M.Section.findOne({ ownerType: 'Product', owner: taskpilot._id, type: 'featuresGrid' }).lean();
+    assert.deepEqual(live.data.items.map((i) => i.title), ['Boards', 'Reminders']); // page unchanged until published
+    const draft = await M.BuilderDraft.findOne({ ownerType: 'Product', owner: taskpilot._id }).lean();
+    assert.deepEqual(draft.sections.find((s) => s.type === 'featuresGrid').data.items.map((i) => i.title), ['Calendar']);
+    assert.equal(draft.sections.length, 6);
+    const p = (await admin.get(`/api/admin/products/${taskpilot._id}`)).body;
+    assert.equal(p.tagline, 'Team work, sorted.'); // product details apply straight away
+    assert.equal(p.status, 'draft');
+    // The editor's publish puts the drafted sections live.
+    const pub = await admin.post(`/api/admin/builder/Product/${taskpilot._id}/publish`).send({ sections: draft.sections });
+    assert.equal(pub.status, 200, JSON.stringify(pub.body));
+    assert.deepEqual((await M.Section.findOne({ ownerType: 'Product', owner: taskpilot._id, type: 'featuresGrid' }).lean()).data.items.map((i) => i.title), ['Calendar']);
+  });
+
+  test('only people who can change products can approve', async () => {
+    const sales = await login('sales@test.local', 'sales-password-1');
+    assert.equal((await sales.get('/api/admin/reviews')).status, 200);
+    assert.equal((await sales.post(`/api/admin/reviews/${taskpilot._id}/approve`).send({ mode: 'live' })).status, 403);
+    assert.equal((await sales.post(`/api/admin/reviews/${taskpilot._id}/request-changes`).send({ note: 'x' })).status, 403);
+    // The Product owner access level cannot be widened.
+    assert.equal((await admin.put(`/api/admin/roles/${ownerRole._id}`).send({ permissions: ['products:write'] })).status, 400);
+  });
+});
+
+// ---------------- projects: invite a developer, "Connect with Claude" keys, remote MCP at /api/mcp ----------------
+describe('projects and the Claude connection', () => {
+  const DEV = 'dev@nexora.test';
+  let category, project, nexora, otherProduct, dev, devId, key;
+  const listItem = async (id = project._id) => (await admin.get('/api/admin/projects')).body.items.find((p) => p._id === id);
+  /** One JSON-RPC message to the remote MCP endpoint, the way Claude Code sends it. */
+  const mcp = (bearer, method, params = {}, id = 1) => {
+    const req = request(app).post('/api/mcp').set('Accept', 'application/json, text/event-stream').set('Content-Type', 'application/json');
+    if (bearer) req.set('Authorization', `Bearer ${bearer}`);
+    return req.send({ jsonrpc: '2.0', id, method, params });
+  };
+  const call = async (bearer, name, args = {}) => {
+    const res = await mcp(bearer, 'tools/call', { name, arguments: args });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const text = res.body.result.content[0].text;
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      /* plain text */
+    }
+    return { isError: !!res.body.result.isError, text, json };
+  };
+  const nexoraForm = (extra = {}) => ({
+    name: 'Nexora',
+    tagline: 'A marketing website that turns visitors into customers.',
+    description: 'Nexora helps small teams launch a fast, good-looking marketing website.',
+    maturity: 'beta',
+    features: [{ icon: '⚡', title: 'Fast pages', description: 'Pages load quickly on every device.' }],
+    faq: [{ question: 'Who is it for?', answer: 'Small teams that need a marketing website.' }],
+    ...extra,
+  });
+
+  before(async () => {
+    category = (await admin.post('/api/admin/categories').send({ name: 'Marketing' })).body;
+    otherProduct = (await admin.post('/api/admin/products').send({ name: 'Untouchable', tagline: 'Stays as it is', status: 'published' })).body;
+  });
+
+  test('create a project: a new hidden product, the developer is invited as a Product owner, the email has no key', async () => {
+    assert.equal((await admin.post('/api/admin/projects').send({ developerName: 'Dev', developerEmail: DEV })).status, 400); // name needed for a new product
+    const taken = await admin.post('/api/admin/projects').send({ name: 'Nexora', developerName: 'Root', developerEmail: 'root@test.local' });
+    assert.equal(taken.status, 409); // a Super Admin's email can't become a developer
+    assert.equal(taken.body.errors[0].path, 'developerEmail');
+    assert.equal(await M.Product.exists({ name: 'Nexora' }), null); // nothing was created
+
+    const before = mailer.outbox.length;
+    const res = await admin.post('/api/admin/projects').send({ name: 'Nexora', category: category._id, developerName: 'Dana Dev', developerEmail: DEV });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    project = res.body.project;
+    assert.equal(project.status, 'invited');
+    assert.equal(project.statusLabel, 'Invited');
+    assert.equal(project.product.category, 'Marketing');
+    assert.deepEqual(project.steps, ['Invited', 'Signed in', 'Connected to Claude', 'Draft saved', 'Waiting for review', 'Changes requested', 'Approved']);
+    nexora = await M.Product.findById(project.product._id).lean();
+    assert.equal(nexora.status, 'draft');
+    assert.equal(String(nexora.category), category._id);
+    const user = await M.User.findOne({ email: DEV }).populate('role').lean();
+    devId = String(user._id);
+    assert.equal(user.role.key, 'product_owner');
+    assert.equal(user.invitePending, true);
+    assert.deepEqual(user.products.map(String), [String(nexora._id)]);
+    assert.match(res.body.link, /\/account\/set-password\?token=/); // SMTP is off in tests: the admin gets the link
+    const mail = mailer.outbox.slice(before).find((m) => m.to.includes(DEV));
+    assert.match(mail.subject, /invited to add Nexora/);
+    assert.match(mail.text, /Connect with Claude/);
+    assert.doesNotMatch(mail.text + mail.html, /maac0_/); // never a key in an email
+    assert.ok(await M.AuditLog.exists({ action: 'create', resource: 'projects' }));
+
+    // The same product can't get a second developer while it has one.
+    const again = await admin.post('/api/admin/projects').send({ product: String(nexora._id), developerName: 'Other', developerEmail: 'other-dev@nexora.test' });
+    assert.equal(again.status, 409);
+    // People without access to team members can't see or create projects.
+    const sales = await login('sales@test.local', 'sales-password-1');
+    assert.equal((await sales.get('/api/admin/projects')).status, 403);
+    assert.equal((await sales.post('/api/admin/projects').send({ name: 'X', developerName: 'X', developerEmail: 'x@x.test' })).status, 403);
+  });
+
+  test('resend invitation, set password → "Signed in"', async () => {
+    const resent = await admin.post(`/api/admin/projects/${project._id}/resend-invite`);
+    assert.equal(resent.status, 200, JSON.stringify(resent.body));
+    assert.match(lastMailTo(DEV).text, /Connect with Claude/);
+    const set = await csrf(request(app).post('/api/auth/set-password')).send({ token: tokenFrom(resent.body.link), password: 'dana-password-1' });
+    assert.equal(set.status, 200, JSON.stringify(set.body));
+    dev = await login(DEV, 'dana-password-1');
+    assert.equal((await listItem()).statusLabel, 'Signed in');
+    assert.equal((await admin.post(`/api/admin/projects/${project._id}/resend-invite`)).status, 400); // already signed in
+  });
+
+  test('Claude key: shown once, stored as a hash, a new key replaces the old one, turn off works', async () => {
+    const id = nexora._id;
+    const none = await dev.get(`/api/admin/portal/products/${id}/claude`);
+    assert.equal(none.status, 200);
+    assert.equal(none.body.on, false);
+    assert.equal(none.body.mcpUrl, `${new URL(none.body.mcpUrl).origin}/api/mcp`);
+
+    const first = await dev.post(`/api/admin/portal/products/${id}/claude`);
+    assert.equal(first.status, 201, JSON.stringify(first.body));
+    assert.match(first.body.secret, /^maac0_[\w-]{40,}$/);
+    assert.equal(first.body.command, `claude mcp add --transport http maac0 ${first.body.mcpUrl} --header "Authorization: Bearer ${first.body.secret}"`);
+    const stored = await M.ClaudeKey.findOne({ user: devId, product: id }).lean();
+    assert.equal(stored.keyHash, sha256(first.body.secret));
+    assert.equal(stored.prefix, first.body.secret.slice(0, 12));
+    assert.ok(!JSON.stringify(stored).includes(first.body.secret));
+    // Never shown again.
+    const after = await dev.get(`/api/admin/portal/products/${id}/claude`);
+    assert.equal(after.body.on, true);
+    assert.equal(after.body.key.prefix, stored.prefix);
+    assert.ok(!JSON.stringify(after.body).includes(first.body.secret));
+    assert.ok(await M.AuditLog.exists({ action: 'create_claude_key', resourceId: String(id) }));
+
+    // A new key: the old one stops working.
+    const second = await dev.post(`/api/admin/portal/products/${id}/claude`);
+    assert.notEqual(second.body.secret, first.body.secret);
+    assert.equal((await mcp(first.body.secret, 'tools/list')).status, 401);
+    assert.equal((await mcp(second.body.secret, 'tools/list')).status, 200);
+    assert.equal(await M.ClaudeKey.countDocuments({ user: devId, product: id, revokedAt: null }), 1);
+
+    // Turn off.
+    const off = await dev.del(`/api/admin/portal/products/${id}/claude`);
+    assert.equal(off.body.on, false);
+    assert.equal((await mcp(second.body.secret, 'tools/list')).status, 401);
+    // Only for their own products.
+    assert.equal((await dev.post(`/api/admin/portal/products/${otherProduct._id}/claude`)).status, 403);
+    assert.equal((await admin.post(`/api/admin/portal/products/${id}/claude`)).status, 403); // admins don't make keys for others
+
+    key = (await dev.post(`/api/admin/portal/products/${id}/claude`)).body.secret;
+  });
+
+  test('wrong, missing or revoked keys get 401; cookies never work', async () => {
+    assert.equal((await mcp(null, 'tools/list')).status, 401);
+    assert.equal((await mcp('maac0_not-a-real-key-not-a-real-key-123', 'tools/list')).status, 401);
+    const wrong = await mcp('Basic abc', 'tools/list');
+    assert.equal(wrong.status, 401);
+    assert.match(wrong.body.error.message, /Connect with Claude/);
+    assert.match(wrong.headers['www-authenticate'], /Bearer/);
+    // A signed-in admin's session cookie is not enough.
+    const viaCookie = await admin.agent.post('/api/mcp').set('Accept', 'application/json, text/event-stream').send({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    assert.equal(viaCookie.status, 401);
+  });
+
+  test('MCP over HTTP: initialize, list tools, project info with the guidance; first use marks "Connected to Claude"', async () => {
+    const init = await mcp(key, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+    assert.equal(init.status, 200, JSON.stringify(init.body));
+    assert.equal(init.body.result.serverInfo.name, 'maac0');
+    assert.match(init.body.result.instructions, /Nexora/);
+    assert.equal(init.headers['mcp-session-id'], undefined); // stateless
+
+    const list = await mcp(key, 'tools/list');
+    assert.equal(list.status, 200);
+    const names = list.body.result.tools.map((t) => t.name).sort();
+    assert.deepEqual(names, ['maac0_project_info', 'maac0_save_draft', 'maac0_send_for_review', 'maac0_upload_picture']);
+    const save = list.body.result.tools.find((t) => t.name === 'maac0_save_draft');
+    assert.ok(save.inputSchema.properties.form.properties.features, 'the form shape is described to Claude');
+
+    const info = await call(key, 'maac0_project_info');
+    assert.equal(info.isError, false);
+    assert.equal(info.json.product.name, 'Nexora');
+    assert.equal(info.json.reviewStatus, 'Not started');
+    assert.equal(info.json.currentForm.name, 'Nexora');
+    const guidance = info.json.guidance.join('\n');
+    assert.match(guidance, /NEVER send placeholder numbers, testimonials or prices/);
+    assert.match(guidance, /NEVER send secrets or environment values/);
+    assert.match(guidance, /README, package\.json/);
+    assert.match(guidance, /get their OK before saving/);
+
+    const item = await listItem();
+    assert.equal(item.statusLabel, 'Connected to Claude');
+    assert.ok(item.claude.on);
+    assert.ok(item.claude.lastUsedAt);
+    assert.ok(item.lastUsedAt);
+    assert.ok((await M.ClaudeKey.findOne({ keyHash: sha256(key) }).lean()).lastUsedAt);
+  });
+
+  let pictureUrl;
+  test('upload a picture: images only, up to 5 MB, stored as the developer', async () => {
+    const sharp = (await import('sharp')).default;
+    const png = await sharp({ create: { width: 320, height: 200, channels: 3, background: '#3355ff' } }).png().toBuffer();
+    const up = await call(key, 'maac0_upload_picture', { filename: 'hero.png', base64: png.toString('base64'), alt: 'Home page' });
+    assert.equal(up.isError, false, up.text);
+    pictureUrl = up.json.url;
+    const media = await M.Media.findOne({ url: pictureUrl }).lean();
+    assert.equal(String(media.uploadedBy), devId);
+    assert.equal(media.folder, 'product-teams');
+    assert.equal((await call(key, 'maac0_upload_picture', { filename: 'notes.txt', base64: Buffer.from('hello').toString('base64') })).isError, true);
+    const fake = await call(key, 'maac0_upload_picture', { filename: 'fake.png', base64: Buffer.from('not a picture at all').toString('base64') });
+    assert.equal(fake.isError, true);
+    assert.match(fake.text, /not a valid image/);
+    const big = await call(key, 'maac0_upload_picture', { filename: 'big.png', base64: Buffer.alloc(5 * 1024 * 1024 + 10).toString('base64') });
+    assert.equal(big.isError, true);
+    assert.match(big.text, /larger than 5 MB/);
+  });
+
+  test('save draft and send for review work like the portal; only the key\'s product is touched', async () => {
+    const untouchedBefore = await M.Product.findById(otherProduct._id).select('+submission').lean();
+    const bad = await call(key, 'maac0_save_draft', { form: nexoraForm({ websiteUrl: 'javascript:alert(1)' }) });
+    assert.equal(bad.isError, true);
+    // Extra arguments can't point the tool at another product.
+    const saved = await call(key, 'maac0_save_draft', { form: nexoraForm({ coverImage: pictureUrl }), productId: otherProduct._id });
+    assert.equal(saved.isError, false, saved.text);
+    assert.match(saved.json.message, /Draft saved/);
+    assert.equal(saved.json.reviewStatus, 'Draft saved');
+    const portal = (await dev.get(`/api/admin/portal/products/${nexora._id}`)).body;
+    assert.equal(portal.submission.label, 'Draft saved');
+    assert.equal(portal.form.coverImage, pictureUrl);
+    assert.equal((await admin.get(`/api/admin/products/${nexora._id}`)).body.tagline ?? '', ''); // the live product is not touched
+    assert.equal((await listItem()).statusLabel, 'Draft saved');
+    assert.ok(await M.AuditLog.exists({ action: 'save_draft', resourceId: String(nexora._id), summary: /via Claude/, userEmail: DEV }));
+
+    const missing = await call(key, 'maac0_send_for_review', { form: nexoraForm({ tagline: '' }) });
+    assert.equal(missing.isError, true);
+    assert.match(missing.text, /tagline/);
+    const before = mailer.outbox.length;
+    const sent = await call(key, 'maac0_send_for_review'); // no form: sends the saved draft
+    assert.equal(sent.isError, false, sent.text);
+    assert.equal(sent.json.reviewStatus, 'Waiting for review');
+    assert.ok(mailer.outbox.slice(before).some((m) => /Nexora: new details are waiting for your review/.test(m.subject)));
+    assert.equal((await listItem()).statusLabel, 'Waiting for review');
+    const locked = await call(key, 'maac0_save_draft', { form: nexoraForm() });
+    assert.equal(locked.isError, true);
+    assert.match(locked.text, /waiting for review/);
+    assert.equal((await call(key, 'maac0_project_info')).json.canSaveDraft, false);
+
+    const untouchedAfter = await M.Product.findById(otherProduct._id).select('+submission').lean();
+    assert.deepEqual(untouchedAfter.submission, untouchedBefore.submission);
+    assert.equal(untouchedAfter.tagline, 'Stays as it is');
+
+    // Review flow continues as usual.
+    assert.equal((await admin.post(`/api/admin/reviews/${nexora._id}/request-changes`).send({ note: 'Please add a screenshot.' })).status, 200);
+    assert.equal((await listItem()).statusLabel, 'Changes requested');
+    assert.equal((await call(key, 'maac0_project_info')).json.changesRequested, 'Please add a screenshot.');
+    assert.equal((await call(key, 'maac0_send_for_review', { form: nexoraForm({ screenshots: [{ image: pictureUrl, caption: 'Home page' }] }) })).isError, false);
+    assert.equal((await admin.post(`/api/admin/reviews/${nexora._id}/approve`).send({ mode: 'live' })).status, 200);
+    assert.equal((await listItem()).statusLabel, 'Approved');
+    assert.equal((await admin.get(`/api/admin/products/${nexora._id}`)).body.tagline, nexoraForm().tagline);
+  });
+
+  test('a key only works while the person still looks after the product', async () => {
+    // A second product for the same developer (existing account: the product is added and they get an email).
+    const before = mailer.outbox.length;
+    const second = await admin.post('/api/admin/projects').send({ name: 'Nexora Mobile', developerName: 'Dana Dev', developerEmail: DEV });
+    assert.equal(second.status, 201, JSON.stringify(second.body));
+    assert.equal(second.body.project.statusLabel, 'Signed in');
+    assert.ok(mailer.outbox.slice(before).some((m) => m.to.includes(DEV) && /added to Nexora Mobile/.test(m.subject) && !/maac0_/.test(m.text)));
+    const mobileId = second.body.project.product._id;
+    const mobileKey = (await dev.post(`/api/admin/portal/products/${mobileId}/claude`)).body.secret;
+    // Each key sees only its own product.
+    assert.equal((await call(mobileKey, 'maac0_project_info')).json.product.name, 'Nexora Mobile');
+    assert.equal((await call(key, 'maac0_project_info')).json.product.name, 'Nexora');
+
+    // Admin turns off Claude for Nexora: only that product's key stops.
+    const off = await admin.post(`/api/admin/projects/${project._id}/turn-off-claude`);
+    assert.equal(off.status, 200);
+    assert.equal(off.body.turnedOff, 1);
+    assert.equal(off.body.project.claude.on, false);
+    assert.equal((await mcp(key, 'tools/list')).status, 401);
+    assert.equal((await mcp(mobileKey, 'tools/list')).status, 200);
+
+    // Unlinking the product on the Team page is enough to stop a key.
+    await M.User.updateOne({ _id: devId }, { $pull: { products: new mongoose.Types.ObjectId(mobileId) } });
+    assert.equal((await mcp(mobileKey, 'tools/list')).status, 401);
+    await M.User.updateOne({ _id: devId }, { $addToSet: { products: new mongoose.Types.ObjectId(mobileId) } });
+    assert.equal((await mcp(mobileKey, 'tools/list')).status, 200);
+
+    // Remove developer: the product is unlinked and their keys stop working.
+    const removed = await admin.post(`/api/admin/projects/${second.body.project._id}/remove-developer`);
+    assert.equal(removed.status, 200);
+    assert.equal(removed.body.project.statusLabel, 'No developer');
+    assert.equal((await mcp(mobileKey, 'tools/list')).status, 401);
+    const u = await M.User.findById(devId).lean();
+    assert.deepEqual(u.products.map(String), [String(nexora._id)]); // still on their other project
+    assert.ok(await M.AuditLog.exists({ action: 'remove_developer' }));
+
+    // A switched-off account can't use a key either.
+    const k3 = (await dev.post(`/api/admin/portal/products/${nexora._id}/claude`)).body.secret;
+    assert.equal((await mcp(k3, 'tools/list')).status, 200);
+    await M.User.updateOne({ _id: devId }, { $set: { active: false } });
+    assert.equal((await mcp(k3, 'tools/list')).status, 401);
+    await M.User.updateOne({ _id: devId }, { $set: { active: true } });
+  });
+});

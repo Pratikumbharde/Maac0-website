@@ -23,16 +23,21 @@ import LeadsPage from './pages/Leads';
 import SeoPage from './pages/SeoPage';
 import NavigationPage from './pages/Navigation';
 import UsersPage from './pages/Users';
+import ProjectsPage from './pages/Projects';
 import SettingsPage from './pages/Settings';
 import AuditPage from './pages/Audit';
 import PagesAdmin from './builder/PagesAdmin';
 import VisualEditor from './builder/VisualEditor';
 import ThemeBuilder from './builder/ThemeBuilder';
+import { MyProducts, PortalLayout, ProductForm } from './portal/Portal';
+import { ReviewList, ReviewScreen } from './portal/Review';
+import { PORTAL_HOME, isProductOwner } from './portal/shared';
 
 const RESOURCES = [productsConfig, categoriesConfig, demosConfig, solutionsConfig, integrationsConfig, pricingConfig, testimonialsConfig, caseStudiesConfig, blogConfig];
 
 function IndexRedirect() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
+  if (isProductOwner(user)) return <Navigate to={PORTAL_HOME} replace />;
   return <Navigate to={`/admin/${firstAllowed(can)}`} replace />;
 }
 
@@ -44,6 +49,11 @@ export default function AdminApp() {
           <OptionsProvider>
             <Routes>
               <Route path="login" element={<LoginPage />} />
+              {/* Product owner portal: simple layout without the admin sidebar */}
+              <Route path="my-products" element={<PortalLayout />}>
+                <Route index element={<MyProducts />} />
+                <Route path=":id" element={<ProductForm />} />
+              </Route>
               <Route
                 path="builder/:ownerType/:id"
                 element={
@@ -81,6 +91,9 @@ export default function AdminApp() {
                     </Guard>
                   }
                 />
+                <Route path="reviews" element={<ReviewList />} />
+                <Route path="reviews/:id" element={<ReviewScreen />} />
+                <Route path="projects" element={<ProjectsPage />} />
                 <Route path="pages/*" element={<PagesAdmin />} />
                 <Route path="media" element={<MediaPage />} />
                 <Route path="leads" element={<LeadsPage />} />
@@ -106,6 +119,7 @@ function RequireUser({ children }) {
   const location = useLocation();
   if (loading) return <LoadingBlock className="min-h-screen" label="Checking that you are signed in…" />;
   if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname + location.search }} />;
+  if (isProductOwner(user)) return <Navigate to={PORTAL_HOME} replace />;
   return children;
 }
 

@@ -56,6 +56,11 @@ export default function LoginPage() {
             <span>Password</span>
             <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </label>
+          <p className="-mt-2 text-right text-xs">
+            <a href="/account/forgot-password" className="text-muted underline hover:text-ink">
+              Forgot password?
+            </a>
+          </p>
           <Button type="submit" loading={busy} className="mt-1 w-full">
             Sign in
           </Button>

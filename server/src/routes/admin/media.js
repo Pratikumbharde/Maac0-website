@@ -8,6 +8,7 @@ import { audit } from '../../lib/audit.js';
 import { storeImage, removeImage } from '../../lib/storage.js';
 import { mediaUpdateSchema, mediaVideoSchema } from '../../validators/schemas.js';
 import env from '../../config/env.js';
+import { isProductOwner } from '../../lib/permissions.js';
 
 const r = Router();
 const IMAGE_MIME = /^image\/(jpeg|png|webp|gif|avif|svg\+xml)$/;
@@ -20,16 +21,19 @@ const upload = multer({
     IMAGE_MIME.test(file.mimetype) ? cb(null, true) : cb(new HttpError(400, `${file.originalname}: only image files are allowed`)),
 });
 
+/** Product owners only ever see the pictures they uploaded themselves. */
+const ownOnly = (req) => (isProductOwner(req.user) ? { uploadedBy: req.user._id } : {});
+
 const cleanFolder = (f) => (String(f || 'general').toLowerCase().replace(/[^a-z0-9-_ ]/g, '').trim().slice(0, 60) || 'general');
 
 r.get('/folders', requirePermission('media:read'), async (req, res) => {
-  const folders = await Media.distinct('folder');
+  const folders = await Media.distinct('folder', ownOnly(req));
   res.json({ folders: folders.sort() });
 });
 
 r.get('/', requirePermission('media:read'), async (req, res) => {
   const { page, limit, skip } = parseListQuery(req.query, { defaultLimit: 48, maxLimit: 200 });
-  const filter = {};
+  const filter = ownOnly(req);
   if (req.query.folder) filter.folder = String(req.query.folder);
   if (req.query.kind) filter.kind = String(req.query.kind);
   if (req.query.q) {
@@ -45,7 +49,7 @@ r.get('/', requirePermission('media:read'), async (req, res) => {
 
 r.post('/upload', requirePermission('media:write'), upload.array('files', 20), async (req, res) => {
   if (!req.files?.length) throw new HttpError(400, 'No files uploaded');
-  const folder = cleanFolder(req.body.folder);
+  const folder = isProductOwner(req.user) ? 'product-teams' : cleanFolder(req.body.folder);
   const items = [];
   for (const file of req.files) {
     const stored = await storeImage(file);

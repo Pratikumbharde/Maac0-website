@@ -51,5 +51,20 @@ export const DEFAULT_ROLES = [
   },
 ];
 
+/**
+ * Product owners (people from a product's project team) only use the product portal (/admin/my-products):
+ * they fill one form for the products linked to their account and upload pictures for it. The server blocks every
+ * other admin API for them (see routes/admin/portal.js → productOwnerScope), whatever permissions say.
+ */
+export const PRODUCT_OWNER = 'product_owner';
+DEFAULT_ROLES.push({
+  key: PRODUCT_OWNER,
+  name: 'Product owner',
+  description: 'Someone from a product team. Can only fill in the details of their own product(s) and send them for review.',
+  permissions: ['media:read', 'media:write'],
+  system: true,
+});
+export const isProductOwner = (user) => user?.role?.key === PRODUCT_OWNER;
+
 export const hasPermission = (perms = [], needed) =>
   perms.includes('*') || perms.includes(needed) || (needed.endsWith(':read') && perms.includes(needed.replace(':read', ':write')));

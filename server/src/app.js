@@ -11,6 +11,7 @@ import { notFound, errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/auth.js';
 import publicRoutes from './routes/public.js';
 import adminRoutes from './routes/admin/index.js';
+import mcpRoutes from './routes/mcp.js';
 import { seoRouter, spaRouter } from './seo/index.js';
 
 const app = express();
@@ -36,6 +37,9 @@ app.use(
 app.use(compression());
 // Only needed when the client is served from a different origin (e.g. vite preview on another host).
 app.use(cors({ origin: env.allowedOrigins, credentials: true }));
+// Remote MCP for product teams: Bearer key only (no cookies, so no CSRF checks), its own rate limit and body
+// size (pictures arrive as base64). Mounted before the cookie and JSON middleware on purpose.
+app.use('/api/mcp', mcpRoutes);
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 if (!env.isTest) app.use(morgan(env.isProd ? 'combined' : 'dev'));

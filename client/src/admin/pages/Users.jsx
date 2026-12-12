@@ -41,6 +41,39 @@ function UsersTab() {
   const users = useApi('/admin/users?limit=200');
   const roles = useApi('/admin/roles');
   const [editing, setEditing] = useState(null); // user object or {} for new
+  const [inviting, setInviting] = useState(false);
+  const [linkInfo, setLinkInfo] = useState(null); // { name, email, link, reason } when the invitation email could not be sent
+  const [busyId, setBusyId] = useState('');
+
+  const afterInvite = (res, verb) => {
+    if (res.emailSent) toast.success(`${verb} to ${res.user.email}`);
+    else setLinkInfo({ name: res.user.name, email: res.user.email, link: res.link, reason: res.reason });
+  };
+  const resend = async (u) => {
+    setBusyId(u._id);
+    try {
+      afterInvite(await api.post(`/admin/users/${u._id}/resend-invite`), 'A new invitation was sent');
+      users.reload();
+    } catch (e) {
+      onAuthErr(e);
+      toast.error(e);
+    } finally {
+      setBusyId('');
+    }
+  };
+  const cancelInvite = async (u) => {
+    const ok = await confirm({ title: 'Cancel this invitation?', message: `The link sent to ${u.email} will stop working and ${u.name} is removed from the team list. You can invite them again later.`, confirmLabel: 'Cancel invitation', danger: true });
+    if (!ok) return;
+    try {
+      await api.post(`/admin/users/${u._id}/cancel-invite`);
+      toast.success('Invitation cancelled');
+      users.reload();
+      options.refresh();
+    } catch (e) {
+      onAuthErr(e);
+      toast.error(e);
+    }
+  };
 
   const roleList = listOf(roles.data);
   const roleName = (r) => (r && typeof r === 'object' ? r.name : roleList.find((x) => x._id === r)?.name) || '—';
@@ -66,8 +99,11 @@ function UsersTab() {
   return (
     <>
       {canWrite && (
-        <div className="mb-4 flex justify-end">
-          <Button onClick={() => setEditing({})}>+ Add a team member</Button>
+        <div className="mb-4 flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" onClick={() => setEditing({})} title="You choose their first password and give it to them yourself">
+            Add with a password
+          </Button>
+          <Button onClick={() => setInviting(true)}>+ Invite someone</Button>
         </div>
       )}
       {list.length === 0 ? (
@@ -91,18 +127,36 @@ function UsersTab() {
                   {u._id === me?._id && <span className="ml-2 rounded-full bg-lime px-2 text-[10px] font-bold text-on-lime">YOU</span>}
                   <span className="block text-xs text-muted">{u.email}</span>
                 </td>
-                <td>{roleName(u.role)}</td>
                 <td>
-                  <StatusBadge status={u.active === false ? 'archived' : 'published'} label={u.active === false ? 'Switched off' : 'Yes'} />
+                  {roleName(u.role)}
+                  {u.role?.key === 'product_owner' && <span className="block text-xs text-muted">{(u.products || []).map((p) => p?.name || 'Removed product').join(', ') || 'No product linked'}</span>}
+                </td>
+                <td>
+                  {u.invitePending ? (
+                    <StatusBadge status="pending" label="Invited" />
+                  ) : (
+                    <StatusBadge status={u.active === false ? 'archived' : 'published'} label={u.active === false ? 'Switched off' : 'Yes'} />
+                  )}
+                  {u.invitePending && u.invitedAt && <span className="mt-0.5 block text-xs text-muted">Invited {timeAgo(u.invitedAt)}, no password yet</span>}
                 </td>
                 <td className="text-muted">{u.lastLoginAt ? timeAgo(u.lastLoginAt) : 'Never'}</td>
                 <td className="text-right whitespace-nowrap">
                   {canWrite ? (
                     <>
+                      {u.invitePending && (
+                        <>
+                          <Button variant="dark" size="sm" loading={busyId === u._id} onClick={() => resend(u)}>
+                            Send invite again
+                          </Button>
+                          <button className="btn btn-ghost btn-sm text-[#b42318]" onClick={() => cancelInvite(u)}>
+                            Cancel invite
+                          </button>
+                        </>
+                      )}
                       <button className="btn btn-secondary btn-sm" onClick={() => setEditing(u)}>
                         Edit
                       </button>
-                      {u._id !== me?._id && (
+                      {u._id !== me?._id && !u.invitePending && (
                         <button className="btn btn-ghost btn-sm text-[#b42318]" onClick={() => remove(u)}>
                           Remove
                         </button>
@@ -117,6 +171,19 @@ function UsersTab() {
           </tbody>
         </TableCard>
       )}
+      {inviting && (
+        <InviteForm
+          roles={roleList}
+          onClose={() => setInviting(false)}
+          onSent={(res) => {
+            setInviting(false);
+            users.reload();
+            options.refresh();
+            afterInvite(res, 'Invitation sent');
+          }}
+        />
+      )}
+      {linkInfo && <InviteLink info={linkInfo} onClose={() => setLinkInfo(null)} />}
       {editing && (
         <UserForm
           user={editing}
@@ -138,7 +205,8 @@ function UserForm({ user, roles, isSelf, onClose, onSaved }) {
   const toast = useToast();
   const onAuthErr = useAuthAware();
   const isNew = !user._id;
-  const [form, setForm] = useState({ name: user.name || '', email: user.email || '', password: '', role: idOf(user.role) || roles.find((r) => r.key === 'content_manager')?._id || '', active: user.active !== false });
+  const [form, setForm] = useState({ name: user.name || '', email: user.email || '', password: '', role: idOf(user.role) || roles.find((r) => r.key === 'content_manager')?._id || '', active: user.active !== false, products: (user.products || []).map(idOf) });
+  const ownerRoleId = roles.find((r) => r.key === 'product_owner')?._id;
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -147,7 +215,8 @@ function UserForm({ user, roles, isSelf, onClose, onSaved }) {
     { name: 'email', label: 'Email address', type: 'email', full: true, hint: 'They use this to sign in.' },
     { name: 'password', label: isNew ? 'First password' : 'New password', type: 'password', full: true, hint: isNew ? 'At least 10 characters. Give it to them in person or by phone, and ask them to change it after signing in.' : 'Leave empty to keep their current password.' },
     { name: 'role', label: 'Access level', type: 'select', options: roles.map((r) => ({ value: r._id, label: r.name })), empty: '— Choose an access level —', full: true, disabled: isSelf, hint: isSelf ? 'You can’t change your own access level.' : 'Decides what this person can see and change.' },
-    { name: 'active', label: 'Allowed to sign in', type: 'toggle', hint: 'Switch off to stop this person signing in, without deleting them.', disabled: isSelf },
+    PRODUCTS_FIELD(ownerRoleId),
+    { name: 'active', label: 'Allowed to sign in', type: 'toggle', hint: user.invitePending ? 'This person has not accepted the invitation yet. They can sign in once they choose a password.' : 'Switch off to stop this person signing in, without deleting them.', disabled: isSelf || user.invitePending },
   ];
 
   const submit = async (e) => {
@@ -157,11 +226,12 @@ function UserForm({ user, roles, isSelf, onClose, onSaved }) {
     if (!form.email.trim()) errs.email = 'Please enter an email address';
     if (!form.role) errs.role = 'Please choose an access level';
     if ((isNew || form.password) && form.password.length < 10) errs.password = 'Use at least 10 characters';
+    if (form.role === ownerRoleId && !form.products.length) errs.products = 'Please choose at least one product';
     if (Object.keys(errs).length) return setErrors(errs);
     setSaving(true);
     setErrors({});
     try {
-      const payload = { name: form.name, email: form.email, role: form.role, active: form.active };
+      const payload = { name: form.name, email: form.email, role: form.role, active: form.active, ...(form.role === ownerRoleId && { products: form.products }) };
       if (form.password) payload.password = form.password;
       if (isNew) await api.post('/admin/users', payload);
       else await api.put(`/admin/users/${user._id}`, payload);
@@ -169,7 +239,7 @@ function UserForm({ user, roles, isSelf, onClose, onSaved }) {
       onSaved();
     } catch (err) {
       onAuthErr(err);
-      setErrors(Object.keys(err.fieldErrors || {}).length ? err.fieldErrors : { email: err.message });
+      setErrors(Object.keys(err.fieldErrors || {}).length ? err.fieldErrors : { [/product/i.test(err.message) ? 'products' : 'email']: err.message });
     } finally {
       setSaving(false);
     }
@@ -188,6 +258,108 @@ function UserForm({ user, roles, isSelf, onClose, onSaved }) {
           </Button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+/** Product picker, shown only for the Product owner access level. */
+const PRODUCTS_FIELD = (ownerRoleId) => ({
+  name: 'products',
+  label: 'Their product(s)',
+  type: 'refs',
+  source: 'products',
+  itemName: 'product',
+  showIf: (v) => !!ownerRoleId && v.role === ownerRoleId,
+  hint: 'They will only see these products, in a simple form, and can send changes for review. Nothing goes on the website until someone approves it.',
+});
+
+const ROLE_HELP = {
+  product_owner: 'Someone from a product team. They only see a simple form for their own product(s).',
+};
+
+function InviteForm({ roles, onClose, onSent }) {
+  const onAuthErr = useAuthAware();
+  const ownerRoleId = roles.find((r) => r.key === 'product_owner')?._id;
+  const [form, setForm] = useState({ name: '', email: '', role: ownerRoleId || '', products: [] });
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const role = roles.find((r) => r._id === form.role);
+  const fields = [
+    { name: 'name', label: 'Full name', type: 'text', full: true },
+    { name: 'email', label: 'Email address', type: 'email', full: true, hint: 'We send the invitation here. They also use it to sign in.' },
+    { name: 'role', label: 'Access level', type: 'select', options: roles.map((r) => ({ value: r._id, label: r.name })), empty: '— Choose an access level —', full: true, hint: ROLE_HELP[role?.key] || role?.description || 'Decides what this person can see and change.' },
+    PRODUCTS_FIELD(ownerRoleId),
+  ];
+  const submit = async (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (!form.name.trim()) errs.name = 'Please enter a name';
+    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) errs.email = 'Please enter a valid email address, like name@company.com';
+    if (!form.role) errs.role = 'Please choose an access level';
+    if (form.role === ownerRoleId && !form.products.length) errs.products = 'Please choose at least one product';
+    if (Object.keys(errs).length) return setErrors(errs);
+    setSaving(true);
+    setErrors({});
+    try {
+      const res = await api.post('/admin/users/invite', { name: form.name, email: form.email, role: form.role, ...(form.role === ownerRoleId && { products: form.products }) });
+      onSent(res);
+    } catch (err) {
+      onAuthErr(err);
+      setErrors(Object.keys(err.fieldErrors || {}).length ? err.fieldErrors : { [/product/i.test(err.message) ? 'products' : 'email']: err.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Modal title="Invite someone" onClose={onClose} size="sm">
+      <form onSubmit={submit} className="grid gap-4" noValidate>
+        <p className="text-sm text-muted">We email them a link to choose their own password. The link works once, for 7 days.</p>
+        <FormFields fields={fields} value={form} onChange={setForm} errors={errors} />
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={saving}>
+            Send invitation
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Shown when the invitation email could not be sent: the admin copies the link and sends it themselves. */
+function InviteLink({ info, onClose }) {
+  const toast = useToast();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(info.link);
+      toast.success('Link copied');
+    } catch {
+      toast.info('Select the link and copy it with Ctrl+C (or ⌘+C on a Mac).');
+    }
+  };
+  return (
+    <Modal title="Send this link yourself" onClose={onClose} size="sm">
+      <div className="grid gap-4">
+        <p className="rounded-xl border border-[#f1d9a6] bg-[#fdf6e7] p-3 text-sm">
+          {info.reason === 'not_configured'
+            ? 'This website is not set up to send emails yet, so no email was sent.'
+            : 'We tried to send the email, but it did not work.'}{' '}
+          {info.name} is on the team list as “Invited”. Copy the link below and send it to them yourself, for example by email or chat.
+        </p>
+        <label className="label">
+          <span>Link for {info.email}</span>
+          <textarea className="input font-mono text-xs" rows={3} readOnly value={info.link} onFocus={(e) => e.target.select()} />
+          <small className="text-xs text-muted">It works once, for 7 days. Only send it to {info.email}: anyone with the link can choose the password.</small>
+        </label>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Close
+          </Button>
+          <Button onClick={copy}>Copy link</Button>
+        </div>
+      </div>
     </Modal>
   );
 }
@@ -238,11 +410,11 @@ function RolesTab() {
               {r.system && <span className="rounded-full bg-sage px-2.5 py-0.5 text-[11px] font-semibold">Built in</span>}
             </div>
             {r.description && <p className="text-sm text-muted">{r.description}</p>}
-            <p className="text-xs">{r.permissions?.includes('*') ? 'Full access to everything' : `Allowed ${r.permissions?.length || 0} things`}</p>
+            <p className="text-xs">{r.permissions?.includes('*') ? 'Full access to everything' : r.key === 'product_owner' ? 'Only their own product(s), in a simple form' : `Allowed ${r.permissions?.length || 0} things`}</p>
             {canWrite && (
               <div className="mt-auto flex gap-2 pt-2">
                 <button className="btn btn-secondary btn-sm" onClick={() => setEditing(r)}>
-                  {r.key === 'super_admin' ? 'View' : 'Change what it allows'}
+                  {r.key === 'super_admin' || r.key === 'product_owner' ? 'View' : 'Change what it allows'}
                 </button>
                 {!r.system && (
                   <button className="btn btn-ghost btn-sm text-[#b42318]" onClick={() => remove(r)}>
@@ -273,7 +445,7 @@ function RoleForm({ role, resources, onClose, onSaved }) {
   const toast = useToast();
   const onAuthErr = useAuthAware();
   const isNew = !role._id;
-  const locked = role.key === 'super_admin';
+  const locked = role.key === 'super_admin' || role.key === 'product_owner';
   const [form, setForm] = useState({ key: role.key || '', name: role.name || '', description: role.description || '', permissions: role.permissions || [] });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -341,7 +513,11 @@ function RoleForm({ role, resources, onClose, onSaved }) {
           errors={errors}
         />
         {locked ? (
-          <p className="rounded-xl bg-sage p-3 text-sm">Super Admins can always see and change everything. This can’t be changed.</p>
+          <p className="rounded-xl bg-sage p-3 text-sm">
+            {role.key === 'product_owner'
+              ? 'Product owners are people from a product team. After signing in they only see “My products”: one simple form for each product linked to them, which they send to your team for review. They can upload pictures for it, and nothing else. This can’t be changed.'
+              : 'Super Admins can always see and change everything. This can’t be changed.'}
+          </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-line">
             <table className="w-full min-w-[420px] text-sm">

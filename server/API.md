@@ -40,6 +40,12 @@ Also served by Express: `GET /sitemap.xml`, `GET /robots.txt`, `GET /uploads/*`.
 | POST | `/logout` | clears session |
 | GET | `/me` | `{ user:{_id,name,email,role:{_id,key,name}}, permissions:[...] }` or 401 |
 | POST | `/change-password` | `{ currentPassword, newPassword }` |
+| GET | `/password-link?token=` | Checks an invitation / "forgot password" link without using it → `{ purpose:'invite'\|'reset', name, email, products:[names], expiresAt }`; 410 when expired, used or unknown |
+| POST | `/set-password` | `{ token, password }` (≥ 10 chars). Uses the link (single use, deleted atomically), sets the password, accepts a pending invitation, **ends every other session** and other open links, signs in → `{ user, permissions }`; 410 if the link is invalid. Rate limited |
+| POST | `/forgot-password` | `{ email }` → always `200 { ok, message }` (never reveals whether the account exists). Emails a 1-hour link to active accounts. Rate limited (5/hour per IP) |
+
+`/me` and `/login` also return `user.home` (`/admin/my-products` for product owners, else `/admin`) and, for product owners, `user.products` (ids).
+Links in emails are `<CLIENT_URL or the request origin>/account/set-password?token=…`. Only a SHA-256 hash of each token is stored (`AuthToken`, TTL-indexed): invitations last 7 days, reset links 1 hour.
 
 ## Admin API — `/api/admin` (session cookie required)
 
@@ -71,7 +77,10 @@ Slugs are auto-generated from name/title when omitted and kept unique.
 | PUT | `/leads/:id` | `{ status?, assignedTo? }` |
 | POST | `/leads/:id/notes` | `{ body }` |
 | DELETE | `/leads/:id` | |
-| GET/POST/PUT/DELETE | `/users`, `/users/:id` | `{ name,email,password,role,active }` |
+| GET/POST/PUT/DELETE | `/users`, `/users/:id` | `{ name,email,password,role,active,products? }` (`products`: required for the `product_owner` role, ignored otherwise). Users have `invitePending`, `invitedAt` |
+| POST | `/users/invite` | `{ name, email, role, products? }` → creates the person as invited (cannot sign in yet) and emails a 7-day set-password link → `201 { user, emailSent, reason? ('not_configured'\|'failed'), link? }` — `link` is only returned when the email was not sent, so the admin can pass it on |
+| POST | `/users/:id/resend-invite` | new link (the old one stops working), same answer as invite |
+| POST | `/users/:id/cancel-invite` | removes a person who has not accepted yet, and their link |
 | GET/POST/PUT/DELETE | `/roles`, `/roles/:id` | `{ key,name,description,permissions[] }`; system roles cannot be deleted; `super_admin` permissions locked |
 | GET | `/permissions` | `{ resources:{key:label}, all:[...] }` |
 | GET/PUT | `/settings` | site settings singleton |
@@ -83,3 +92,85 @@ Slugs are auto-generated from name/title when omitted and kept unique.
 
 See `docs/BUILDER.md` for the full contract (draft, publish, versions, restore, page creation and duplication, and
 the page-by-address public endpoint).
+
+## Import a product from its website — `/api/admin/import`
+
+Both need `products:write`; storing pictures also needs `media:write` (403 otherwise). Rate-limited (40 per 10 minutes).
+Format of the product file and what is read from plain pages: `docs/PRODUCT-MANIFEST.md`.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/import/read` | `{ url }` → reads only, saves nothing. → `{ source: 'manifest'\|'page', url, finalUrl, product: { name, slug, tagline, description, websiteUrl, demoUrl, maturity, tags, category (slug/name or null), cta:{primary,secondary}, seo:{title,description} }, images: { logo, coverImage } (absolute links or null), sections: [{ type, name, data }] (valid section data), warnings: [plain text] }`. 400 with a plain `message` for blocked links (non-http(s), private/loopback/link-local/metadata addresses, user:password, non-standard ports), time-outs (10 s), pages over 2 MB and HTTP errors. A link without `https://` is read as https. |
+| POST | `/import/apply` | `{ url, product, images, sections, source?, productId?, include?: { fields?: [...], images?: bool, sections?: bool } }`. `source` (`manifest`\|`page`, default `page`) is stored as `product.source.method`. **Without `productId`**: creates a product, always `status: 'draft'`, unique slug, category resolved by id/slug/name (never created; warning if not found), pictures downloaded (≤ 8 MB, image types only) and stored like uploads (+ Media entries in folder `products`), sections created and published → 201. **With `productId`**: only `include.fields` are changed (default: all of `name, slug, tagline, description, websiteUrl, demoUrl, maturity, tags, category, cta, seo`; empty values never wipe existing ones; `cta`/`seo` merged), pictures only if `include.images`, sections written to the builder draft (sections with the same type and name are replaced, others appended); status never changes → 200. Both set `product.source = { url, importedAt, method }` and write an `import` audit entry. → `{ productId, slug, created, sectionsAs: 'published'\|'draft', warnings }`. Invalid data → 400 with `errors` at `product.<field>` / `sections.<i>.data.<field>`. A picture that can't be copied is a warning, not an error. |
+
+## Product owner portal and review — `/api/admin/portal`, `/api/admin/reviews`
+
+Access level **Product owner** (`product_owner`, built in, cannot be edited): the user has `products: [ids]`. The server lets
+these users call **only** `/api/admin/portal/*`, `GET /api/admin/media` and `/media/folders` (their own uploads only) and
+`POST /api/admin/media/upload` (stored in folder `product-teams`); everything else is 403, whatever the role's ticks say.
+
+The form (`data`) uses the product manifest shape (`docs/PRODUCT-MANIFEST.md`, plain-list form, plus `screenshots`):
+`{ name, tagline, description, websiteUrl, demoUrl, logo, coverImage, screenshots:[{image,caption}], features:[{icon,title,description}], steps:[{title,description}], faq:[{question,answer}], banner:{heading,body}, cta:{primary:{label,url},secondary:{label,url}}, tags:[], maturity }`.
+It is stored on the product as `submission: { data, status: 'draft'|'submitted'|'changes_requested'|'approved', note, updatedAt, submittedAt, reviewedAt, by, reviewedBy }` (`select: false`: never returned by the product endpoints).
+Schema and mapping: `server/src/lib/productForm.js`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/portal/products` | the owner's products → `{ items:[{ _id,name,slug,logo,tagline,status,maturity, submission:{ status ('not_started'…), label, note, updatedAt, submittedAt, reviewedAt } }] }` |
+| GET | `/portal/products/:id` | `{ product, form, submission }`. `form` = the saved draft, or (none yet / approved) pre-filled from the product and its first featuresGrid / workflow / faq / gallery / cta sections. 403 for a product not linked to the user |
+| PUT | `/portal/products/:id` | `{ data }` Save draft (empty list rows dropped; the live product is untouched). 409 while waiting for review |
+| POST | `/portal/products/:id/submit` | `{ data }` → status `submitted`; needs name, tagline and complete list rows (400 with `errors` at e.g. `faq.0.answer`). Emails Settings → `leadNotifyEmails` (+ `LEAD_NOTIFY_TO`), or the Super Admins when empty |
+| POST | `/portal/products/:id/withdraw` | take it back from review (status `draft`) so it can be edited |
+| GET | `/reviews` | `products:read` → `{ count, items:[{ _id,name,slug,logo,status,submittedAt,by:{name,email} }] }` (status `submitted`) |
+| GET | `/reviews/:id` | `products:read` → `{ product, current (form shape, from the live product), submitted, submission, hasPageDraft }` |
+| POST | `/reviews/:id/approve` | `products:write`, `{ mode: 'live'\|'draft' }`. Sets name, tagline, description, websiteUrl, demoUrl, logo, coverImage, tags, maturity, cta (never status/slug/category). Sections: features → first `featuresGrid` (items), steps → `workflow`, faq → `faq`, screenshots → `gallery`, banner + cta → `cta`; the first section of each type is updated (heading/intro/style kept), otherwise one is inserted in the order hero, featuresGrid, gallery, workflow, faq, cta; empty lists leave the page alone. `live`: sections replaced like a publish, with versions before/after (and an existing builder draft gets the same changes). `draft`: written to the BuilderDraft → open `editUrl`. Emails the submitter → `{ ok, mode, changes:[{type,action}], emailSent, editUrl }` |
+| POST | `/reviews/:id/request-changes` | `products:write`, `{ note }` → status `changes_requested`, emails the submitter |
+
+Audit actions: `invite`, `resend_invite`, `cancel_invite`, `set_password`, `forgot_password`, `save_draft`, `submit_for_review`, `withdraw_from_review`, `approve_submission`, `request_changes`.
+
+## Projects and "Connect with Claude" — `/api/admin/projects`, `/api/admin/portal/products/:id/claude`
+
+A project = one product + its developer (a **Product owner**), stored in `Project { product (unique), developer, createdBy, startedAt, connectedAt, lastUsedAt }`.
+Code: `server/src/routes/admin/projects.js`, `server/src/lib/projects.js`, model `server/src/models/projects.js`.
+
+Status (worked out on every read, first match wins): `no_developer` (none, or they lost the product) → the product's form
+status when it was touched after `startedAt` (`approved`, `changes_requested`, `submitted`, `draft`) → `connected` (`connectedAt`
+set by the first `/api/mcp` call) → `signed_in` (invitation accepted) → `invited`. Labels: No developer, Invited, Signed in,
+Connected to Claude, Draft saved, Waiting for review, Changes requested, Approved. `lastUsedAt` = latest of Claude use, sign-in and form saves.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/projects` | `users:read` → `{ items:[{ _id, product:{_id,name,slug,status,logo,category}, developer:{_id,name,email,invitePending,active}\|null, status, statusLabel, step, steps, claude:{on,prefix,lastUsedAt}, connectedAt, claudeLastUsedAt, lastUsedAt, submission, startedAt }] }` |
+| POST | `/projects` | `users:write` + `products:write`. `{ name, category?, product? (existing id; empty = new hidden product), developerName, developerEmail }`. New email → invited as Product owner (same invite as `/users/invite`; the email explains "Connect with Claude", never contains a key). Existing Product owner → the product is added to them (new invite link if still pending, otherwise a "you've been added" email). An email used by another access level → 409 `errors[developerEmail]`; a product whose project already has a developer → 409. → 201 `{ project, emailSent, reason, link? }` (`link` only when the email was not sent) |
+| POST | `/projects/:id/resend-invite` | new set-password link (400 once they signed in) |
+| POST | `/projects/:id/turn-off-claude` | revokes every key for the product → `{ ok, turnedOff, project }` |
+| POST | `/projects/:id/remove-developer` | unlinks the product from the developer, revokes their keys, clears the Claude dates; a pending invitee left with no products is removed |
+| GET | `/portal/products/:id/claude` | product owner, own product → `{ on, key:{prefix,createdAt,lastUsedAt}\|null, mcpUrl, command (with "<your key>") }` |
+| POST | `/portal/products/:id/claude` | makes a key (any older key for this person + product is revoked) → 201 `{ on, key, secret (shown once), mcpUrl, command }` |
+| DELETE | `/portal/products/:id/claude` | turns their key off |
+
+Keys: `maac0_<43 random base64url chars>`, stored as `ClaudeKey { keyHash (SHA-256), prefix (first 12 chars), user, product, createdBy, lastUsedAt, revokedAt }`.
+A key works only while: not revoked, the user exists, is active, has accepted the invite, is a Product owner and still has the product, and the product exists.
+`mcpUrl` = `CLIENT_URL` (or the request origin, like invite links) + `/api/mcp`.
+Command: `claude mcp add --transport http maac0 <mcpUrl> --header "Authorization: Bearer <key>"`.
+
+Audit actions: `create` (resource `projects`), `turn_off_claude`, `remove_developer`, `create_claude_key`; tool calls write `save_draft`, `submit_for_review` and `upload` with "via Claude" in the summary.
+
+## Remote MCP — `POST /api/mcp`
+
+Streamable HTTP, **stateless** (a fresh MCP server per request, JSON responses, no session id; works on serverless).
+`GET`/`DELETE` → 405. Auth: `Authorization: Bearer maac0_…` only (cookies ignored; no CSRF/`X-Requested-With` check). Wrong,
+missing, revoked or no-longer-valid key → 401 JSON-RPC error with a plain message and `WWW-Authenticate: Bearer`. Rate limit 120
+requests/minute per IP. Body limit 8 MB. Clients must send `Accept: application/json, text/event-stream`. Every request records
+`lastUsedAt` on the key and the project (and `connectedAt` the first time).
+
+Tools (all on the key's ONE product; there is no product argument):
+
+| Tool | Input | Does |
+|---|---|---|
+| `maac0_project_info` | — | product name, website status, stage, review status (+ note), `canSaveDraft`, what MAAC0 needs, `guidance` (read the code; real customer copy; NEVER placeholder numbers/testimonials/prices; NEVER secrets/env values; show the developer and get their OK before saving), `currentForm`, `portalLink` |
+| `maac0_save_draft` | `{ form }` (portal form shape, validated by `productFormSchema`) | same as **Save draft**; refused while waiting for review |
+| `maac0_upload_picture` | `{ filename, base64, alt? }` | png/jpg/webp/gif/avif/svg up to 5 MB, decoded and stored like a normal upload (folder `product-teams`, `uploadedBy` = the developer) → `{ url, width, height }` |
+| `maac0_send_for_review` | `{ form? }` (omit to send the saved draft) | same as **Send for review** (checks required fields, emails reviewers) |
+
+Tool errors come back as `isError: true` results with plain text (e.g. "Some fields need fixing … - tagline: …").

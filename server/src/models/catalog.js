@@ -41,6 +41,31 @@ const productSchema = new Schema(
     // { light: { lime: '#…' }, dark: {…}, fontFamily, headingFont, fontSize, headingWeight, radius, buttonRadius, shadow }.
     // Unset = the page follows the website theme, including later changes to it. Written by PUT /admin/products/:id/theme.
     theme: { type: Schema.Types.Mixed, default: undefined },
+    // Where the product was imported from ("Import from a website" / "Update from website"). Written only by
+    // /api/admin/import/apply; the product form never sends it, so normal saves keep it.
+    source: {
+      type: new Schema({ url: String, importedAt: Date, method: { type: String, enum: ['manifest', 'page', 'folder'] } }, { _id: false }),
+      default: undefined,
+    },
+    // Product owner portal: the product team's form (manifest shape, see server/src/lib/productForm.js) and its
+    // review state. Never sent with the product (select: false); read through /api/admin/portal and /api/admin/reviews.
+    submission: {
+      type: new Schema(
+        {
+          data: { type: Schema.Types.Mixed, default: {} },
+          status: { type: String, enum: ['draft', 'submitted', 'changes_requested', 'approved'], default: 'draft' },
+          note: String,
+          updatedAt: Date,
+          submittedAt: Date,
+          reviewedAt: Date,
+          by: { type: ObjectId, ref: 'User' },
+          reviewedBy: { type: ObjectId, ref: 'User' },
+        },
+        { _id: false, minimize: false },
+      ),
+      default: undefined,
+      select: false,
+    },
   },
   { timestamps: true },
 );

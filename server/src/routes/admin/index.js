@@ -12,9 +12,14 @@ import media from './media.js';
 import leads from './leads.js';
 import users from './users.js';
 import system from './system.js';
+import importRoutes from './import.js';
+import portal, { productOwnerScope } from './portal.js';
+import projects from './projects.js';
 
 const r = Router();
 r.use(adminApiLimiter, requireAuth, csrfGuard);
+// Product owners may only use the product portal (and upload pictures for it): checked before every other route.
+r.use(productOwnerScope);
 r.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
@@ -131,6 +136,9 @@ r.use('/pages', crudRouter(M.Page, {
   },
 }));
 
+r.use('/import', importRoutes);
+r.use('/', portal);
+r.use('/', projects);
 r.use('/sections', sections);
 r.use('/media', media);
 r.use('/leads', leads);

@@ -43,7 +43,7 @@ const withPerm = (mode) => (req, res, next) => {
   const { perm } = ownerOf(req);
   return can(perm, mode)(req, res, next);
 };
-const clean = (s) => ({ type: s.type, name: s.name || '', enabled: s.enabled !== false, data: s.data || {} });
+export const clean = (s) => ({ type: s.type, name: s.name || '', enabled: s.enabled !== false, data: s.data || {} });
 
 /** Validate every section; collect errors as sections.<i>.data.<field> so the editor can point at them. */
 function validateSections(list, ownerType, owner) {
@@ -57,7 +57,7 @@ function validateSections(list, ownerType, owner) {
   return out;
 }
 
-async function snapshot(ownerType, owner, by, note) {
+export async function snapshot(ownerType, owner, by, note) {
   const sections = await M.Section.find({ ownerType, owner }).sort({ order: 1 }).lean();
   const doc = await OWNERS[ownerType].findById(owner).lean();
   const fields = ownerType === 'Page' ? Object.fromEntries(Object.keys(pageFieldsSchema.shape).map((k) => [k, doc?.[k]])) : {};

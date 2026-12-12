@@ -30,7 +30,7 @@ async function resolveMeta(urlPath, settings) {
     description: settings.seo?.defaultDescription || '',
     image: settings.seo?.ogImage || '',
     type: 'website',
-    noindex: urlPath.startsWith('/admin'),
+    noindex: urlPath.startsWith('/admin') || urlPath.startsWith('/account'),
   };
   // Website builder pages (home, directories and every custom page) are looked up by address.
   const pagePath = urlPath === '/' ? '/' : urlPath.replace(/\/+$/, '').toLowerCase();
@@ -84,7 +84,7 @@ export function seoRouter() {
   const r = Router();
 
   r.get('/robots.txt', (req, res) => {
-    res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${env.publicSiteUrl}/sitemap.xml\n`);
+    res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /account\nDisallow: /api/\n\nSitemap: ${env.publicSiteUrl}/sitemap.xml\n`);
   });
 
   r.get('/sitemap.xml', async (req, res) => {

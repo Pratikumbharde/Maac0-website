@@ -1,0 +1,22 @@
+{
+  "name": "maac0-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MCP server that lets an AI assistant read a project (website or local folder) and create or update the matching product on the MAAC0 website.",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "maac0-mcp": "src/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}

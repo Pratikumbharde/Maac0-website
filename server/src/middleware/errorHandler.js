@@ -37,6 +37,9 @@ export const errorHandler = (err, req, res, next) => {
     message = 'This is too large to save. Please use a smaller file or less text.';
   }
 
+  // HttpError(status, message, [{ path, message }]): field messages the admin forms show next to the field.
+  if (!errors && Array.isArray(err.details) && err.details.every((d) => d && typeof d.path === 'string')) errors = err.details;
+
   if (status >= 500) {
     console.error(err);
     if (env.isProd) message = 'Something went wrong on our side. Please try again in a moment.';

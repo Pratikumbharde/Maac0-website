@@ -8,6 +8,8 @@ import DemoSteps from './DemoSteps';
 import { StatusBadge } from './ui';
 import { useToast } from './providers';
 import { useAuthAware } from './guards';
+import { ImportFromWebsiteButton, ImportNotice, UpdateFromWebsiteButton } from './ImportProduct';
+import { ProductReviewBadge } from './portal/shared';
 
 /* ---------- shared field fragments ---------- */
 // Plain-language option names (the stored values stay the same).
@@ -133,7 +135,9 @@ export const productsConfig = {
     cols.updated,
   ],
   rowActions: withVisual('Product', quickPublish('/admin/products')),
-  headerActions: (ctx) => <>{visualHeader('Product')(ctx)}<ProductThemeLink item={ctx.item} isNew={ctx.isNew} /></>,
+  headerActions: (ctx) => <>{visualHeader('Product')(ctx)}<ProductThemeLink item={ctx.item} isNew={ctx.isNew} /><UpdateFromWebsiteButton {...ctx} /><ProductReviewBadge item={ctx.item} isNew={ctx.isNew} /></>,
+  listActions: (ctx) => <ImportFromWebsiteButton {...ctx} />,
+  editorNotice: (ctx) => <ImportNotice {...ctx} />,
   publicPath: (p) => (p.slug ? `/products/${p.slug}${p.status === 'published' ? '' : '?preview=1'}` : null),
   defaults: () => ({ status: 'draft', maturity: 'coming_soon', featured: false, tags: [], industries: [], integrations: [], relatedProducts: [], cta: { primary: { label: 'Request a demo', url: '/contact?type=demo' }, secondary: { label: '', url: '' } }, seo: {} }),
   tabs: [

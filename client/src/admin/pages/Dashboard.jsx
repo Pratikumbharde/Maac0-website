@@ -7,6 +7,7 @@ import { Card, PageHeader, StatusBadge, TableCard } from '../ui';
 import { AdminError } from '../guards';
 import { useAuth } from '../providers';
 import { timeAgo } from '../lib';
+import { useReviewCount } from '../portal/shared';
 
 const KPIS = [
   { key: 'products', label: 'All products', icon: '▦', to: '/admin/products' },
@@ -21,6 +22,7 @@ const KPIS = [
 export default function Dashboard() {
   const { user, can } = useAuth();
   const { data, error, reload } = useApi('/admin/dashboard');
+  const reviews = useReviewCount();
 
   return (
     <>
@@ -44,6 +46,17 @@ export default function Dashboard() {
           </>
         }
       />
+      {reviews > 0 && (
+        <Link to="/admin/reviews" className="card card-link mb-4 flex flex-wrap items-center gap-3 border-[#b9d3ee] bg-[#eef5fc] p-4 text-[#1f3b57]">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-[#dbe9f7] font-bold" aria-hidden="true">
+            {reviews}
+          </span>
+          <span className="flex-1 text-sm">
+            <strong>{reviews === 1 ? '1 product is' : `${reviews} products are`} waiting for review.</strong> A product team sent new details. Open to compare and approve.
+          </span>
+          <span className="btn btn-dark btn-sm">Review →</span>
+        </Link>
+      )}
       {error ? (
         <AdminError error={error} onRetry={reload} />
       ) : (

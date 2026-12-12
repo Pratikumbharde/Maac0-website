@@ -54,6 +54,7 @@ The menu on the left is grouped. You can change its order: point at a group or a
 | | Settings | Website name, logo, contact details, message bar, Google texts. |
 | **Overview** | Dashboard | A summary: website visits, most visited pages, latest enquiries, products changed recently. |
 | **Products** | Products | Add and change products. |
+| | Projects | Invite a product's developer so their own Claude fills in the product form (see section 12). |
 | | Categories | Groups of products, e.g. "Productivity & Projects". |
 | | Demos | Videos and guided tours of products. |
 | | Pricing | Price plans per product. |
@@ -149,6 +150,32 @@ Open the page in a private browser window to check what visitors see: https://ma
 
 1. On the product page, scroll down to the form, fill it in and send it.
 2. Open **Enquiries** in the admin. Your test enquiry is there, marked TaskPilot.
+
+### Adding a product from its website (the quick way)
+
+If the product already has its own website, MAAC0 can read it and fill in most of the steps above for you.
+
+1. **Products → Products → Import from a website**.
+2. Paste the link of the product's website, for example `https://taskpilot-demo.vercel.app`, and click **Read website**.
+3. MAAC0 shows what it found:
+   - the **name**, **short description** and **product stage** (you can change them here);
+   - the **category** — pick one from the list if it isn't chosen already;
+   - the **logo** and **main picture** (tick the ones you want to copy into Pictures & files);
+   - the **buttons**;
+   - the **page sections** it found, such as Feature cards, Steps, Questions & answers and a closing banner (untick any you don't want);
+   - a yellow **Please check** box listing what it could not find, for example "No main picture found — add one before putting the product live."
+4. Click **Create hidden product**. The product is created **hidden**: visitors cannot see it yet.
+5. The product opens with a green message telling you what to check next: read the details, click **Edit the page**
+   to look at the sections, then **Save and put live** when it all looks right.
+
+**Update from website.** When the product's website changes, open the product and click **Update from website**.
+MAAC0 reads the website again and shows a table: what is in MAAC0 **now**, and what is **on the website**.
+Tick only the parts you want to update (the pictures and the sections have their own ticks) and click **Update**.
+New sections are put into the page editor as a **draft** — open **Edit page** to review them and click **Publish**.
+Updating never makes a product live or hides it.
+
+> **Tip for product teams:** add a small file called `maac0.json` to the product's website. Then MAAC0 doesn't have to
+> guess: it gets the exact texts, pictures, category and stage. TaskPilot has one — see `docs/PRODUCT-MANIFEST.md`.
 
 ---
 
@@ -284,6 +311,98 @@ Every form on the website ("Request a demo", contact form, product page form) ar
 
 **Team → Team members**: add colleagues and choose their **access level**. Each access level says what a person **can see** and **can change**. Give people only the access they need.
 **Activity history** shows who changed what.
+
+### Inviting a product team
+
+Each product is made by a project team. They know their product best, so they can fill in its details themselves. Example: Asha from the TaskPilot team.
+
+1. Go to **Team → Team members** and press **+ Invite someone**.
+2. Type her **name** and **email**, choose the access level **Product owner**, and under **Their product(s)** choose **TaskPilot**. (One person can look after several products.)
+3. Press **Send invitation**. Asha gets an email: *"You've been invited to add TaskPilot to the MAAC0 website — Set your password"*. The link in it works **once**, for **7 days**.
+4. In the list she shows as **Invited** until she has chosen a password. You can press **Send invite again** (the old link stops working) or **Cancel invite**.
+
+> **No email arrived, or "Send this link yourself" appeared?** If the website cannot send emails yet, you see the link on screen. Press **Copy link** and send it to Asha yourself, for example by email or chat. Only send it to her: anyone with the link can choose the password.
+
+**Forgot password?** Anyone can use **Forgot password?** on the sign-in page. They get an email with a link that works once, for 1 hour. Choosing a new password signs them out everywhere else.
+
+### What the product team sees
+
+After choosing her password, Asha sees only **My products**: a simple page with TaskPilot and its state (**Not started**, **Draft saved**, **Waiting for review**, **Changes requested**, **Approved**). She cannot open any other part of the admin.
+
+She opens TaskPilot and fills in **one form**, with examples in every part:
+
+1. **The basics**: name, one-sentence description, full description, whether customers can use it yet, keywords.
+2. **Pictures**: logo, main picture and more screenshots (she uploads them from her computer).
+3. **What it can do**: feature cards.
+4. **How it works**: the steps.
+5. **Questions people ask**: questions and answers.
+6. **Links and buttons**: product website, demo, and the buttons.
+7. **Closing banner**: the message at the bottom of the page.
+
+The form starts with what is on the website now. **Save draft** keeps her work; nothing changes on the website. **Send for review** sends it to you. While it waits, her form is **locked**: she can read it, but to change something she must press **Take back to make changes**, which takes it off your review list until she sends it again.
+
+### Reviewing and approving
+
+When a form is sent, the people listed in **Settings → "Who gets an email for each new enquiry"** get an email (if nobody is listed, the Super Admins do). You also see **Waiting for review** with a number in the menu, a notice on the dashboard, and a **Waiting for review** button on the product.
+
+1. Open **Products → Waiting for review** and choose TaskPilot.
+2. Each line shows **Now on the website** on the left and **Sent by the product team** on the right, with pictures as small previews. Tick or untick **Only show what changed**.
+3. Then either:
+   - **Ask for changes**: write a short note (for example *"Please add two more screenshots"*). Asha sees it on her form and gets an email. Nothing changes on the website.
+   - **Approve**, choosing one of:
+     - **Approve and put the page changes live**: everything changes now.
+     - **Approve, I'll check the page first**: the product details change now, but the page sections wait in the page editor. It opens straight away; press **Publish** when you are happy.
+
+Approving fills in the product details (name, descriptions, pictures, links, buttons, stage and keywords) and the product page: features go into **Feature cards**, steps into **Steps**, questions into **Questions & answers**, screenshots into **Picture gallery**, and the closing banner into **Call to action banner**. If the page already has that kind of section, the first one is updated and keeps its heading and look. If not, one is added. An empty list leaves the page as it is.
+
+Approving **never** puts a hidden product live or hides a live one. Asha gets an email: *"Your changes to TaskPilot were approved"*. If you change your mind, use **Versions** in the page editor to go back.
+
+Only people who can **change products** can approve or ask for changes.
+
+### Projects: let the developer's Claude fill in the form
+
+Sometimes the people who know a product best are its developers, and they already use **Claude** (Claude Code) on
+their computer. With **Projects**, their Claude reads the product's code and fills in the form for them. You still check
+everything before it goes on the website. You need to be a **Super Admin** (or have access to team members and
+products) to create projects.
+
+**Example: the Nexora marketing website**
+
+1. Open **Products → Projects** and press **+ New project**.
+2. Choose **A new product (hidden until you make it live)**, type **Nexora**, choose a category if you like, and add the
+   developer: **Dana**, **dana@nexora.com**. Press **Create and invite**.
+   *(Choose **A product already on MAAC0** instead if the product is already in the admin.)*
+3. Dana gets an email: *"Add Nexora to the MAAC0 website"*. It asks her to choose a password and then use
+   **Connect with Claude**. If the website can't send emails yet, you see the link on screen: copy it and send it to her.
+4. Dana signs in, opens Nexora and presses **Connect with Claude → Create my key**. She copies the command shown (it is
+   shown only once), opens a terminal in her Nexora project folder, pastes it, types `claude` and says
+   *"Fill in my MAAC0 project from this code"*.
+5. Her Claude reads the project, writes the text, adds real screenshots and the logo, and shows her the draft. When she
+   says OK, it saves a draft. Claude is told to leave out made-up numbers, customer quotes and prices, and never to send
+   passwords or other secrets.
+6. Dana checks the form, changes what she wants, and presses **Send for review**. You get an email and review it as usual
+   (see *Reviewing and approving* below).
+
+**The list** shows each project with how far it has got:
+
+| Status | Means |
+|---|---|
+| Invited | The email was sent; the developer has not chosen a password yet. |
+| Signed in | They chose a password and can open the product. |
+| Connected to Claude | Their Claude has connected at least once. |
+| Draft saved | A draft is saved (by Claude or by hand). Nothing is on the website yet. |
+| Waiting for review | They sent it to you. Open **Open review**. |
+| Changes requested | You asked for changes; it is back with them. |
+| Approved | You approved it. |
+
+**Last used** shows when the developer or their Claude last did something. The options on each line:
+
+- **Open review**: compare what they sent with the website.
+- **Resend invitation**: a new email link, if they lost the first one (the old link stops working).
+- **Turn off Claude**: their Claude can no longer change the product. They can make a new key later.
+- **Remove developer**: they can no longer see the product, and their Claude stops working. The product stays.
+
+Making the product live is still your choice: approving never puts a hidden product live.
 
 ---
 
