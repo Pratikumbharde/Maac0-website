@@ -8,7 +8,7 @@ import { PageHeader, StatusBadge, TableCard } from '../ui';
 import { AdminError, Guard } from '../guards';
 import { useAuth, useConfirm, useToast } from '../providers';
 import { MATURITY_OPTIONS, getIn, timeAgo } from '../lib';
-import { REVIEW_ROWS, SUBMISSION_BADGE, reviewsChanged } from './shared';
+import { REVIEW_ROWS, UndoApprovalButton, badgeFor, reviewsChanged } from './shared';
 
 /* ---------------- list: what is waiting ---------------- */
 export function ReviewList() {
@@ -42,7 +42,11 @@ export function ReviewList() {
                 <td>
                   <span className="flex items-center gap-3">
                     <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-sage">{p.logo ? <Img src={p.logo} alt="" className="h-full w-full object-contain" /> : p.name?.[0]}</span>
-                    <span className="font-medium">{p.name}</span>
+                    <span>
+                      <span className="block font-medium">{p.name}</span>
+                      <span className="block text-xs text-muted">{p.isUpdate ? 'Update to a product on the website' : 'New product details'}</span>
+                      {p.changeNote && <span className="mt-0.5 block max-w-md truncate text-xs" title={p.changeNote}>“{p.changeNote}”</span>}
+                    </span>
                   </span>
                 </td>
                 <td>
@@ -98,6 +102,55 @@ function Value({ row, value }) {
           <strong>{value.label || <em>No text</em>}</strong> → <span className="break-all text-muted">{value.url || 'no link'}</span>
         </span>
       );
+    case 'problem':
+      return (
+        <span className="block text-sm">
+          {value.heading && <strong className="block">{value.heading}</strong>}
+          {value.problem && <span className="block whitespace-pre-line text-muted">{value.problem}</span>}
+          {value.solution && <span className="mt-1 block whitespace-pre-line">{value.solution}</span>}
+          {value.image && <Img src={value.image} alt="" className="mt-2 h-24 w-40 rounded-lg border border-line bg-white object-contain" />}
+        </span>
+      );
+    case 'table': {
+      const cols = value.columns || [];
+      return (
+        <div className="overflow-x-auto text-sm">
+          {value.heading && <strong className="mb-1 block">{value.heading}</strong>}
+          {value.intro && <span className="mb-1 block text-muted">{value.intro}</span>}
+          <table className="w-full border-collapse text-left text-xs">
+            {cols.length > 0 && (
+              <thead>
+                <tr>
+                  {cols.map((c, i) => (
+                    <th key={i} className="border-b border-line px-2 py-1 font-semibold">
+                      {c}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+            )}
+            <tbody>
+              {(value.rows || []).map((r, i) => (
+                <tr key={i}>
+                  {r.map((c, j) => (
+                    <td key={j} className={cx('border-b border-line px-2 py-1', j === 0 && 'font-semibold')}>
+                      {c}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+    case 'video':
+      return (
+        <span className="block text-sm">
+          <span className="block break-all">{value.url || <em>No link</em>}</span>
+          {value.caption && <span className="block text-muted">{value.caption}</span>}
+        </span>
+      );
     case 'banner':
       return (
         <span className="block text-sm">
@@ -122,9 +175,12 @@ function Value({ row, value }) {
       return (
         <Tag className={cx('grid gap-2 text-sm', row.numbered ? 'list-decimal pl-5' : '')}>
           {items.map((x, i) => (
-            <li key={i}>
-              <strong className="block">{x.title}</strong>
-              {x.text && <span className="block whitespace-pre-line text-muted">{x.text}</span>}
+            <li key={i} className={cx(x.thumb && 'flex gap-3')}>
+              {x.thumb && <Img src={x.thumb} alt="" className="h-12 w-16 shrink-0 rounded-md border border-line bg-white object-contain" />}
+              <span className="min-w-0">
+                <strong className="block">{x.title}</strong>
+                {x.text && <span className="block whitespace-pre-line text-muted">{x.text}</span>}
+              </span>
             </li>
           ))}
         </Tag>
@@ -156,15 +212,16 @@ export function ReviewScreen() {
   const rows = REVIEW_ROWS.map((r) => ({ ...r, now: getIn(current, r.key), next: submitted ? getIn(submitted, r.key) : undefined }));
   const changed = rows.filter((r) => submitted && !same(r.now, r.next));
   const shown = onlyChanges ? changed : rows;
-  const badge = SUBMISSION_BADGE[submission.status] || SUBMISSION_BADGE.not_started;
+  const badge = badgeFor(submission);
+  const update = !!submission.isUpdate;
 
   const approve = async () => {
     const ok = await confirm({
-      title: mode === 'live' ? 'Approve and put the page changes live?' : 'Approve and check the page first?',
+      title: mode === 'live' ? `Approve ${update ? 'the update ' : ''}and put the page changes live?` : `Approve ${update ? 'the update ' : ''}and check the page first?`,
       message:
         mode === 'live'
-          ? `The product details and the page sections of ${product.name} change straight away. ${product.status === 'published' ? 'Visitors will see the changes now.' : 'The product stays hidden until you put it live.'}`
-          : `The product details change straight away. The page sections wait in the page editor, where you can check them and press Publish.`,
+          ? `The product details and the page sections of ${product.name} change straight away. ${product.status === 'published' ? 'Visitors will see the changes now.' : 'The product stays hidden until you put it live.'} If something looks wrong afterwards, you can go back to the version before this approval.`
+          : `The product details, price plans and customer quotes change straight away. The page sections wait in the page editor, where you can check them and press Publish.`,
       confirmLabel: 'Approve',
     });
     if (!ok) return;
@@ -203,7 +260,7 @@ export function ReviewScreen() {
         ← Waiting for review
       </Link>
       <PageHeader
-        overline="Review"
+        overline={update ? 'Review an update' : 'Review'}
         title={product.name}
         description={
           submission.by
@@ -219,6 +276,25 @@ export function ReviewScreen() {
           </>
         }
       />
+
+      {submission.changeNote && (waiting || submission.status === 'changes_requested') && (
+        <div className="mb-5 rounded-2xl border border-[#b9d3ee] bg-[#eef5fc] p-4 text-sm" role="note">
+          <p className="font-semibold text-[#1f3b57]">What changed, in the product team’s words</p>
+          <p className="mt-1 whitespace-pre-line">{submission.changeNote}</p>
+        </div>
+      )}
+      {waiting && update && !submission.changeNote && (
+        <p className="mb-4 text-sm text-muted">This is an update to a product that is already on the website. The product team did not add a note about what changed: the list below shows every difference.</p>
+      )}
+
+      {data.undo?.available && !waiting && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 text-sm">
+          <p className="max-w-2xl">
+            Not happy with what the last approval changed? You can put the product back as it was just before it was approved{data.undo.approvedAt ? ` (${timeAgo(data.undo.approvedAt)})` : ''}.
+          </p>
+          <UndoApprovalButton productId={product._id} productName={product.name} info={data.undo} onDone={reload} className="btn btn-secondary btn-sm" />
+        </div>
+      )}
 
       {!waiting && (
         <div className="mb-5 rounded-2xl border border-line bg-surface p-4 text-sm" role="status">
@@ -280,7 +356,7 @@ export function ReviewScreen() {
               Approve
             </h2>
             <p className="mt-1 text-sm text-muted">
-              The product details (name, descriptions, pictures, links and buttons) are updated straight away. Features, steps, questions, screenshots and the closing banner fill in the matching sections of the product page.
+              The product details (name, descriptions, pictures, links and buttons), price plans and customer quotes are updated straight away. Every other part of the form fills in the matching section of the product page. Sections your team added by hand are kept, and so are the headings and looks you chose.
             </p>
             <fieldset className="mt-4 grid gap-2">
               <legend className="sr-only">How to update the page</legend>

@@ -55,7 +55,11 @@ const productSchema = new Schema(
           data: { type: Schema.Types.Mixed, default: {} },
           status: { type: String, enum: ['draft', 'submitted', 'changes_requested', 'approved'], default: 'draft' },
           note: String,
+          // "What changed" note the product team (or their Claude) wrote when sending it for review.
+          changeNote: String,
           updatedAt: Date,
+          // Last time a form for this product was approved: later drafts are "updates".
+          approvedAt: Date,
           submittedAt: Date,
           reviewedAt: Date,
           by: { type: ObjectId, ref: 'User' },
@@ -164,6 +168,8 @@ const pricingPlanSchema = new Schema(
     cta: { type: linkSchema, default: () => ({}) },
     status: { type: String, enum: ['draft', 'published', 'archived'], default: 'draft' },
     order: { type: Number, default: 0 },
+    // Made from the product team's form (product portal) when it was approved. The next approval replaces only these.
+    fromProductTeam: { type: Boolean, default: undefined },
   },
   { timestamps: true },
 );

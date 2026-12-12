@@ -182,8 +182,27 @@ website, and it works on **one product only**.
    form, shows it to the developer and saves a **draft** only after they say OK. The developer checks it on the
    product page (**Load what Claude saved**) and sends it for review. The MAAC0 team approves it as usual.
 
-The tools are `maac0_project_info`, `maac0_save_draft`, `maac0_upload_picture` and `maac0_send_for_review`. Claude is
-told never to send placeholder numbers, testimonials or prices, and never secrets or environment values.
+The tools are `maac0_project_info`, `maac0_save_draft`, `maac0_upload_picture` and `maac0_send_for_review`.
+
+**What Claude is told** (from `maac0_project_info`, see `GUIDANCE` in `server/src/routes/mcp.js`):
+
+- Write a **complete, long, persuasive** product page and fill every part the code honestly supports: the problem and
+  how the product solves it, who it is for, features (about 6 to 9), closer looks at the main features (3 to 5), results
+  for the customer, what makes it different (3 to 5 points), a comparison table, how it works, technical details &
+  security, works with, video, and 8 to 12 questions.
+- Dig into the code for real facts: integrations and services in package.json, SDKs and config; security practices
+  (sign-in, roles, encryption, rate limits, validation, audit logs); the tech it runs on; real use cases from the README,
+  docs, routes and screens.
+- **Never invent** numbers, customer quotes, prices or claims about competitors. Compare with "the old way" or a generic
+  alternative. Leave a part empty rather than make it up, and tell the developer which parts are empty and why.
+  `maac0_project_info` and `maac0_save_draft` both return `emptyParts`.
+- Never send secrets or environment values.
+
+**Updates.** When the product was approved before or is live, `maac0_project_info` returns `isUpdate: true` and extra
+guidance: start from `currentForm` (what is on the website now), change only what the code shows has changed, keep
+wording a person edited, and send `changeNote` with `maac0_send_for_review`: a short summary of what changed (up to 1000
+characters). The reviewer sees it at the top of the review and in the email, and the labels read **Update in progress** /
+**Update waiting for review**.
 
 **The key**: it starts with `maac0_`, works for one person and one product, and is stored only as a fingerprint (hash).
 It stops working when the developer presses **Turn off** or makes a new key, when an admin uses **Turn off Claude** or

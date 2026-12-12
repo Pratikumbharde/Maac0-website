@@ -33,6 +33,8 @@ const testimonialSchema = new Schema(
     // Only approved (verified, with the customer's permission) quotes are ever public.
     approved: { type: Boolean, default: false, index: true },
     order: { type: Number, default: 0 },
+    // Sent in the product team's form (product portal) and approved by a reviewer. The next approval replaces only these.
+    fromProductTeam: { type: Boolean, default: undefined },
   },
   { timestamps: true },
 );

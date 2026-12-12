@@ -908,7 +908,8 @@ describe('product owner portal', () => {
     assert.equal(p.cta.primary.label, 'Start free');
     assert.equal(p.status, 'draft'); // visibility never changes
     const secs = await M.Section.find({ ownerType: 'Product', owner: taskpilot._id }).sort({ order: 1 }).lean();
-    assert.deepEqual(secs.map((s) => s.type), ['featuresGrid', 'hero', 'gallery', 'workflow', 'faq', 'cta']);
+    // New sections go in page order (… how it works → numbers → screenshots …); existing ones keep their place.
+    assert.deepEqual(secs.map((s) => s.type), ['featuresGrid', 'hero', 'workflow', 'gallery', 'faq', 'cta']);
     const fg = secs[0];
     assert.equal(fg.data.heading, 'Why teams love it'); // kept
     assert.equal(fg.data.style.tone, 'muted'); // kept
@@ -1235,5 +1236,276 @@ describe('projects and the Claude connection', () => {
     await M.User.updateOne({ _id: devId }, { $set: { active: false } });
     assert.equal((await mcp(k3, 'tools/list')).status, 401);
     await M.User.updateOne({ _id: devId }, { $set: { active: true } });
+  });
+});
+
+// ---------------- rich product pages: more form parts, stable merging, update labels, "what changed" and undo ----------------
+const PF = await import('../src/lib/productForm.js');
+const { sectionDataSchemas } = await import('../src/validators/schemas.js');
+
+describe('rich product pages from the form', () => {
+  const richForm = (extra = {}) =>
+    PF.compactForm(
+      PF.productFormSchema.parse({
+        name: 'Nexora',
+        tagline: 'Marketing websites that turn visitors into customers.',
+        features: [{ title: 'Fast pages' }],
+        faq: [{ question: 'Who is it for?', answer: 'Small teams.' }],
+        problem: { heading: 'Why websites stall', problem: 'Websites take weeks to change.', solution: 'Edit any page yourself in minutes.' },
+        audiences: [{ icon: '🏢', title: 'Agencies', description: 'Launch client sites fast.' }],
+        benefits: [{ title: 'Less waiting', description: 'Changes go live the same day.' }],
+        differentiators: [{ title: 'Built for speed' }, { title: 'No lock-in' }, { title: 'Plain-language admin' }],
+        comparison: { heading: 'Nexora and the old way', columns: ['', 'The old way', 'Nexora'], rows: [['Edit pages yourself', 'No', 'Yes'], ['', '', '']] },
+        deepDives: [
+          { heading: 'Visual editor', body: 'Change any section.', bullets: ['Drag to reorder', ' '] },
+          { heading: 'Themes', body: 'One look for every page.', image: '/uploads/theme.png' },
+          { heading: 'SEO', body: 'Search friendly by default.' },
+        ],
+        stats: [{ value: '18', label: 'Section types', source: 'The code' }],
+        integrations: [{ name: 'MongoDB', description: 'Stores the content.' }, { name: 'Vercel' }],
+        specs: [{ label: 'Sign-in', value: 'Email and password' }],
+        video: { url: 'https://www.youtube.com/watch?v=abc', caption: 'A short tour' },
+        steps: [{ title: 'Sign in' }],
+        screenshots: [{ image: '/uploads/a.png', caption: 'Home' }],
+        banner: { heading: 'Ready?' },
+        ...extra,
+      }),
+    );
+
+  test('new parts map onto existing section types, in page order, with stable markers', () => {
+    const data = richForm();
+    assert.deepEqual(PF.submitIssues(data), []);
+    assert.equal(data.comparison.rows.length, 1); // the empty row is dropped
+    assert.deepEqual(data.deepDives[0].bullets, ['Drag to reorder']);
+    const handCards = { type: 'cards', name: 'Our team', enabled: true, data: { heading: 'Meet the team', items: [{ title: 'Asha' }] } };
+    const handText = { type: 'textImage', name: '', enabled: true, data: { heading: 'Our story', body: 'Hand written.' } };
+    const { sections, changes } = PF.mergeSections([{ type: 'hero', data: { heading: 'Nexora' } }, handText, handCards], PF.sectionPatchesFromForm(data));
+    const anchor = (s) => s.data.style?.anchor || '';
+    // The admin's own sections keep their place; the form's sections are added in page order around them.
+    assert.deepEqual(sections.map((s) => `${s.type}${anchor(s) ? `#${anchor(s)}` : ''}`), [
+      'hero', 'textImage', 'cards', 'textImage#the-problem', 'cards#who-its-for', 'featuresGrid', 'textImage#deep-dive-1', 'textImage#deep-dive-2', 'textImage#deep-dive-3',
+      'benefits', 'cards#what-makes-it-different', 'table#comparison', 'workflow', 'stats', 'gallery', 'cards#works-with', 'specs', 'video', 'faq', 'cta',
+    ]);
+    assert.deepEqual(sections[1], handText);
+    assert.deepEqual(sections[2], handCards);
+    assert.ok(changes.every((c) => c.action === 'added'));
+    const by = (a) => sections.find((s) => anchor(s) === a).data;
+    assert.deepEqual([1, 2, 3].map((n) => by(`deep-dive-${n}`).imagePosition), ['right', 'left', 'right']); // pictures alternate sides
+    assert.equal(by('what-makes-it-different').heading, 'Why Nexora');
+    assert.equal(by('who-its-for').heading, 'Who it’s for');
+    assert.deepEqual(by('comparison').columns, ['', 'The old way', 'Nexora']);
+    assert.equal(by('the-problem').intro, 'Websites take weeks to change.');
+    assert.equal(by('works-with').items[0].title, 'MongoDB'); // names without logos → cards
+    assert.equal(sections.find((s) => s.type === 'video').data.videoUrl, 'https://www.youtube.com/watch?v=abc');
+    // Every section is valid for its type.
+    for (const s of sections) assert.ok(sectionDataSchemas[s.type].safeParse(s.data).success, s.type);
+    // With a logo for every tool, "Works with" becomes a logo strip in the same place.
+    const logos = PF.mergeSections(sections, PF.sectionPatchesFromForm(richForm({ integrations: [{ name: 'MongoDB', logo: '/uploads/m.svg' }] })));
+    assert.equal(logos.sections.filter((s) => anchor(s) === 'works-with').length, 1);
+    assert.equal(logos.sections.find((s) => anchor(s) === 'works-with').type, 'logos');
+    assert.equal(logos.sections.findIndex((s) => anchor(s) === 'works-with'), 15);
+  });
+
+  test('a second approval updates the form’s own sections only: no duplicate deep dives, the admin’s heading and look are kept', () => {
+    const first = PF.mergeSections([{ type: 'hero', data: {} }], PF.sectionPatchesFromForm(richForm())).sections;
+    // The admin changes the look of the first deep dive and the heading of "Why Nexora", and adds a section of the same type.
+    const edited = first.map((s) => {
+      if (s.data.style?.anchor === 'deep-dive-1') return { ...s, data: { ...s.data, imagePosition: 'left', style: { ...s.data.style, tone: 'muted' } } };
+      if (s.data.style?.anchor === 'what-makes-it-different') return { ...s, data: { ...s.data, heading: 'Why teams pick Nexora' } };
+      return s;
+    });
+    edited.push({ type: 'textImage', name: '', enabled: true, data: { heading: 'Hand-made', style: { anchor: 'story' } } });
+    const twoDives = richForm({ deepDives: [{ heading: 'Visual editor 2.0', body: 'Now with undo.' }, { heading: 'Themes', body: 'One look for every page.' }] });
+    const { sections, changes } = PF.mergeSections(edited, PF.sectionPatchesFromForm(twoDives));
+    const dives = sections.filter((s) => /^deep-dive-/.test(s.data.style?.anchor || ''));
+    assert.deepEqual(dives.map((s) => s.data.heading), ['Visual editor 2.0', 'Themes']);
+    assert.equal(dives[0].data.imagePosition, 'left'); // the admin's choice stays
+    assert.equal(dives[0].data.style.tone, 'muted');
+    assert.deepEqual(changes.filter((c) => c.action === 'removed').map((c) => c.part), ['deepDives']); // deep-dive-3 (made by the form) goes
+    assert.equal(sections.find((s) => s.data.style?.anchor === 'what-makes-it-different').data.heading, 'Why teams pick Nexora');
+    assert.ok(sections.some((s) => s.data.heading === 'Hand-made'));
+    assert.equal(sections.length, edited.length - 1);
+    // Sending the same again changes nothing and adds nothing.
+    const again = PF.mergeSections(sections, PF.sectionPatchesFromForm(twoDives));
+    assert.equal(again.changes.length, 0);
+    assert.equal(again.sections.length, sections.length);
+  });
+
+  test('pre-fill reads the new parts back from the page', () => {
+    const data = richForm({ pricing: [{ name: 'Starter', price: '₹999', period: 'month', features: ['1 site'] }], testimonials: [{ quote: 'Great.', author: 'Ravi', role: 'Owner' }] });
+    const { sections } = PF.mergeSections([], PF.sectionPatchesFromForm(data));
+    const records = PF.teamRecordsFromForm(data);
+    const back = PF.formFromProduct({ name: 'Nexora', tagline: data.tagline }, sections, { plans: records.plans, testimonials: records.testimonials });
+    for (const k of ['problem', 'audiences', 'benefits', 'differentiators', 'comparison', 'deepDives', 'stats', 'specs', 'video', 'pricing', 'testimonials']) {
+      assert.deepEqual(back[k], data[k], k);
+    }
+    assert.deepEqual(back.integrations.map((x) => x.name), ['MongoDB', 'Vercel']);
+    assert.deepEqual(PF.emptyParts(back).map((k) => PF.PART_LABELS[k]), ['Full description']);
+    assert.ok(PF.emptyParts({ name: 'x' }).includes('comparison'));
+  });
+
+  test('incomplete optional parts are pointed out before sending for review', () => {
+    const data = richForm({ comparison: { columns: ['', 'The old way', 'Nexora'], rows: [['', 'No', 'Yes']] }, stats: [{ value: '10' }], pricing: [{ name: 'Pro' }], testimonials: [{ quote: 'Nice' }] });
+    const paths = PF.submitIssues(data).map((i) => i.path.join('.'));
+    assert.deepEqual(paths.sort(), ['comparison.rows.0', 'pricing.0.price', 'stats.0.label', 'testimonials.0.author']);
+  });
+});
+
+describe('updates after approval: labels, "what changed" note and undo', () => {
+  let product, owner, ownerKey;
+  const DEV2 = 'dev@lumen.test';
+  const mcpCall = async (name, args = {}) => {
+    const res = await request(app)
+      .post('/api/mcp')
+      .set('Accept', 'application/json, text/event-stream')
+      .set('Authorization', `Bearer ${ownerKey}`)
+      .send({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const text = res.body.result.content[0].text;
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      /* plain text */
+    }
+    return { isError: !!res.body.result.isError, text, json };
+  };
+  const form = (extra = {}) => ({
+    name: 'Lumen',
+    tagline: 'Bright dashboards for small shops.',
+    description: 'Lumen shows the numbers that matter.',
+    features: [{ title: 'Daily summary', description: 'One email a day.' }],
+    faq: [{ question: 'Is it hard to set up?', answer: 'No, it takes five minutes.' }],
+    problem: { problem: 'Shop owners guess.', solution: 'Lumen shows the facts.' },
+    differentiators: [{ title: 'Made for shops' }, { title: 'No setup' }, { title: 'Clear words' }],
+    comparison: { columns: ['', 'Spreadsheets', 'Lumen'], rows: [['Updates by itself', 'No', 'Yes']] },
+    deepDives: [{ heading: 'Daily summary', body: 'Read it with your coffee.' }, { heading: 'Alerts', body: 'Know when stock runs low.' }],
+    pricing: [{ name: 'Starter', price: '₹499', period: 'month', features: ['1 shop'] }],
+    testimonials: [{ quote: 'I finally know my numbers.', author: 'Meera', role: 'Shop owner' }],
+    ...extra,
+  });
+  const projectItem = async () => (await admin.get('/api/admin/projects')).body.items.find((p) => p.product._id === String(product._id));
+  const anchors = async () => (await M.Section.find({ ownerType: 'Product', owner: product._id }).sort({ order: 1 }).lean()).map((s) => `${s.type}${s.data?.style?.anchor ? `#${s.data.style.anchor}` : ''}`);
+
+  before(async () => {
+    const created = await admin.post('/api/admin/projects').send({ name: 'Lumen', developerName: 'Lu Dev', developerEmail: DEV2 });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    product = created.body.project.product;
+    const token = tokenFrom(created.body.link);
+    assert.equal((await csrf(request(app).post('/api/auth/set-password')).send({ token, password: 'lumen-password-1' })).status, 200);
+    owner = await login(DEV2, 'lumen-password-1');
+    ownerKey = (await owner.post(`/api/admin/portal/products/${product._id}/claude`)).body.secret;
+    // The website team's own price plan: the form never touches it.
+    await M.PricingPlan.create({ product: product._id, name: 'Enterprise', price: 'Contact us', status: 'published' });
+  });
+
+  test('first time: plain labels; Claude is told to write a long page and which parts are empty', async () => {
+    const info = (await mcpCall('maac0_project_info')).json;
+    assert.equal(info.isUpdate, false);
+    assert.ok(info.guidance.some((g) => /COMPLETE, long, persuasive/.test(g)));
+    assert.ok(info.guidance.some((g) => /never name a competitor/i.test(g)));
+    assert.ok(info.emptyParts.includes('Comparison table'));
+    const saved = await mcpCall('maac0_save_draft', { form: form() });
+    assert.equal(saved.isError, false, saved.text);
+    assert.equal(saved.json.saved.deepDives, 2);
+    assert.ok(saved.json.emptyParts.includes('Numbers'));
+    assert.equal((await projectItem()).statusLabel, 'Draft saved');
+    const sent = await mcpCall('maac0_send_for_review', { changeNote: 'First version of the page.' });
+    assert.equal(sent.isError, false, sent.text);
+    assert.equal(sent.json.reviewStatus, 'Waiting for review');
+    const res = await admin.post(`/api/admin/reviews/${product._id}/approve`).send({ mode: 'live' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(await anchors(), [
+      'textImage#the-problem', 'featuresGrid', 'textImage#deep-dive-1', 'textImage#deep-dive-2', 'cards#what-makes-it-different', 'table#comparison', 'pricing', 'testimonials', 'faq',
+    ]);
+    const plans = await M.PricingPlan.find({ product: product._id }).sort({ order: 1 }).lean();
+    assert.deepEqual(plans.map((p) => [p.name, p.status, !!p.fromProductTeam]), [['Enterprise', 'published', false], ['Starter', 'published', true]]);
+    const quotes = await M.Testimonial.find({ product: product._id }).lean();
+    assert.deepEqual(quotes.map((q) => [q.author, q.approved]), [['Meera', true]]);
+    // The review form now starts from the approved page, including the plans and quotes the team sent.
+    const portal = (await owner.get(`/api/admin/portal/products/${product._id}`)).body;
+    assert.equal(portal.submission.label, 'Approved');
+    assert.deepEqual(portal.form.pricing.map((p) => p.name), ['Starter']);
+    assert.deepEqual(portal.form.deepDives.map((d) => d.heading), ['Daily summary', 'Alerts']);
+  });
+
+  let handId;
+  test('an update: "Update in progress", "Update waiting for review", the what-changed note in the review and email', async () => {
+    // The website team adds their own section and changes the look of one of the form's sections.
+    handId = (await admin.post('/api/admin/sections').send({ ownerType: 'Product', owner: product._id, type: 'cards', data: { heading: 'Our partners', items: [{ title: 'Partner A' }] } })).body._id;
+    assert.ok(handId);
+    await M.Section.updateOne({ ownerType: 'Product', owner: product._id, 'data.style.anchor': 'deep-dive-1' }, { $set: { 'data.style.tone': 'muted' } });
+
+    const info = (await mcpCall('maac0_project_info')).json;
+    assert.equal(info.isUpdate, true);
+    assert.ok(info.guidance.some((g) => /UPDATE/.test(g) && /currentForm/.test(g)));
+    assert.ok(info.guidance.some((g) => /changeNote/.test(g)));
+    const next = { ...info.currentForm, tagline: 'Bright, simple dashboards for small shops.', deepDives: [...info.currentForm.deepDives, { heading: 'Weekly report', body: 'A summary every Monday.' }] };
+    assert.equal((await mcpCall('maac0_save_draft', { form: next })).json.reviewStatus, 'Update in progress');
+    assert.equal((await projectItem()).statusLabel, 'Update in progress');
+    assert.equal((await owner.get(`/api/admin/portal/products/${product._id}`)).body.submission.label, 'Update in progress');
+
+    const tooLong = await mcpCall('maac0_send_for_review', { changeNote: 'x'.repeat(1001) });
+    assert.equal(tooLong.isError, true);
+    const before = mailer.outbox.length;
+    // The portal sends the note too.
+    const sent = await owner.post(`/api/admin/portal/products/${product._id}/submit`).send({ data: next, changeNote: 'New tagline and a Weekly report deep dive.' });
+    assert.equal(sent.status, 200, JSON.stringify(sent.body));
+    assert.equal(sent.body.submission.label, 'Update waiting for review');
+    assert.equal((await projectItem()).statusLabel, 'Update waiting for review');
+    const mail = mailer.outbox.slice(before).find((m) => /Lumen: an update is waiting for your review/.test(m.subject));
+    assert.ok(mail, 'update email subject');
+    assert.match(mail.text, /New tagline and a Weekly report deep dive\./);
+    const list = (await admin.get('/api/admin/reviews')).body.items.find((x) => x._id === String(product._id));
+    assert.equal(list.label, 'Update waiting for review');
+    const review = (await admin.get(`/api/admin/reviews/${product._id}`)).body;
+    assert.equal(review.submission.changeNote, 'New tagline and a Weekly report deep dive.');
+    assert.equal(review.submission.isUpdate, true);
+    assert.equal(review.undo.available, true);
+    assert.equal(review.current.deepDives.length, 2);
+    assert.equal(review.submitted.deepDives.length, 3);
+    assert.ok(await M.AuditLog.exists({ action: 'submit_for_review', summary: /\(update\).*New tagline/ }));
+  });
+
+  test('approving the update again: no duplicate sections, hand-made sections and the admin’s look are kept', async () => {
+    const res = await admin.post(`/api/admin/reviews/${product._id}/approve`).send({ mode: 'live' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(await anchors(), [
+      'textImage#the-problem', 'featuresGrid', 'textImage#deep-dive-1', 'textImage#deep-dive-2', 'textImage#deep-dive-3', 'cards#what-makes-it-different', 'table#comparison', 'pricing', 'testimonials', 'faq', 'cards',
+    ]);
+    const dive1 = await M.Section.findOne({ ownerType: 'Product', owner: product._id, 'data.style.anchor': 'deep-dive-1' }).lean();
+    assert.equal(dive1.data.style.tone, 'muted');
+    assert.ok(await M.Section.exists({ ownerType: 'Product', owner: product._id, 'data.heading': 'Our partners' }));
+    assert.equal(await M.PricingPlan.countDocuments({ product: product._id }), 2); // no duplicate plans
+    assert.equal(await M.Testimonial.countDocuments({ product: product._id }), 1);
+    assert.equal((await admin.get(`/api/admin/products/${product._id}`)).body.tagline, 'Bright, simple dashboards for small shops.');
+  });
+
+  test('undo: needs products:write, goes back to the version before the last approval (fields, sections, plans), once', async () => {
+    const sales = await login('sales@test.local', 'sales-password-1');
+    assert.equal((await sales.post(`/api/admin/reviews/${product._id}/undo-approval`)).status, 403);
+    const res = await admin.post(`/api/admin/reviews/${product._id}/undo-approval`);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal((await admin.get(`/api/admin/products/${product._id}`)).body.tagline, 'Bright dashboards for small shops.');
+    // Back to the page as it was before this approval (with the admin's own section that existed then).
+    assert.deepEqual(await anchors(), [
+      'textImage#the-problem', 'featuresGrid', 'textImage#deep-dive-1', 'textImage#deep-dive-2', 'cards#what-makes-it-different', 'table#comparison', 'pricing', 'testimonials', 'faq', 'cards',
+    ]);
+    assert.equal(await M.PricingPlan.countDocuments({ product: product._id }), 2);
+    assert.ok(await M.AuditLog.exists({ action: 'undo_approval', resourceId: String(product._id) }));
+    assert.equal((await admin.get(`/api/admin/reviews/${product._id}`)).body.undo.available, false);
+    assert.equal((await admin.post(`/api/admin/reviews/${product._id}/undo-approval`)).status, 409);
+    // The undo itself can be reversed from "Versions" in the page editor.
+    const versions = (await admin.get(`/api/admin/builder/Product/${product._id}/versions`)).body.items.map((v) => v.note);
+    assert.ok(versions.includes('Before going back to the version before the last approval'));
+  });
+
+  test('undo after "check the page first": the page editor draft goes back too', async () => {
+    const form1 = (await owner.get(`/api/admin/portal/products/${product._id}`)).body.form;
+    assert.equal((await owner.post(`/api/admin/portal/products/${product._id}/submit`).send({ data: { ...form1, faq: [{ question: 'New?', answer: 'Yes.' }] } })).status, 200);
+    assert.equal((await admin.post(`/api/admin/reviews/${product._id}/approve`).send({ mode: 'draft' })).status, 200);
+    assert.ok(await M.BuilderDraft.exists({ ownerType: 'Product', owner: product._id }));
+    assert.equal((await admin.post(`/api/admin/reviews/${product._id}/undo-approval`)).status, 200);
+    assert.equal(await M.BuilderDraft.exists({ ownerType: 'Product', owner: product._id }), null);
   });
 });

@@ -53,19 +53,22 @@ async function projectsOut(projects) {
       const dev = found && hasProduct(found, product._id) ? found : null;
       const key = dev && keys.find((k) => String(k.product) === String(product._id) && String(k.user) === String(dev._id));
       const status = projectStatus(pr, dev, product.submission);
+      const submission = submissionOut(product.submission, product);
       return {
         _id: pr._id,
         product: { _id: product._id, name: product.name, slug: product.slug, status: product.status, logo: product.logo, category: product.category?.name || '' },
         developer: dev ? { _id: dev._id, name: dev.name, email: dev.email, invitePending: !!dev.invitePending, active: dev.active !== false } : null,
         status,
-        statusLabel: PROJECT_STATUS_LABEL[status],
+        // "Update in progress" / "Update waiting for review" when the product was approved before or is live.
+        statusLabel: ['draft', 'submitted', 'changes_requested'].includes(status) ? submission.label : PROJECT_STATUS_LABEL[status],
+        isUpdate: submission.isUpdate,
         step: PROJECT_STEPS.indexOf(status), // -1 when there is no developer
         steps: PROJECT_STEPS.map((s) => PROJECT_STATUS_LABEL[s]),
         claude: { on: !!key, prefix: key?.prefix || '', lastUsedAt: key?.lastUsedAt || null },
         connectedAt: pr.connectedAt || null,
         claudeLastUsedAt: pr.lastUsedAt || null,
         lastUsedAt: projectLastUsed(pr, dev, product.submission),
-        submission: submissionOut(product.submission),
+        submission,
         startedAt: pr.startedAt || pr.createdAt,
         createdAt: pr.createdAt,
       };

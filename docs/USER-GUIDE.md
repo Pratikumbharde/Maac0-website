@@ -327,25 +327,39 @@ Each product is made by a project team. They know their product best, so they ca
 
 ### What the product team sees
 
-After choosing her password, Asha sees only **My products**: a simple page with TaskPilot and its state (**Not started**, **Draft saved**, **Waiting for review**, **Changes requested**, **Approved**). She cannot open any other part of the admin.
+After choosing her password, Asha sees only **My products**: a simple page with TaskPilot and its state (**Not started**, **Draft saved**, **Waiting for review**, **Changes requested**, **Approved**). Once TaskPilot has been approved before (or is live), a new form is an **update**, and the states read **Update in progress** and **Update waiting for review**. She cannot open any other part of the admin.
 
 She opens TaskPilot and fills in **one form**, with examples in every part:
 
 1. **The basics**: name, one-sentence description, full description, whether customers can use it yet, keywords.
 2. **Pictures**: logo, main picture and more screenshots (she uploads them from her computer).
-3. **What it can do**: feature cards.
-4. **How it works**: the steps.
-5. **Questions people ask**: questions and answers.
-6. **Links and buttons**: product website, demo, and the buttons.
-7. **Closing banner**: the message at the bottom of the page.
+3. **The problem and how you solve it** *(optional)*: a short "before" and "after", with a picture if she has one.
+4. **Who it's for** *(optional)*: the kinds of customers it suits, one card each.
+5. **What it can do**: feature cards.
+6. **A closer look at the main features** *(optional)*: a heading, a paragraph, up to 5 short points and a picture for each of her best features.
+7. **Results for your customers** *(optional)*: what customers get out of it.
+8. **What makes it different** *(optional)*: 3 to 6 reasons to choose it, shown as "Why TaskPilot".
+9. **Comparison table** *(optional)*: TaskPilot next to "the old way" (never another company with a claim she can't prove).
+10. **How it works**: the steps.
+11. **Numbers** *(optional)*: only real numbers, with where they come from.
+12. **Works with** *(optional)*: tools it connects to, with logos if she has them.
+13. **Technical details & security** *(optional)*: facts IT teams look for.
+14. **Pricing** *(optional)*: only real prices. Plans your team added yourself stay as they are.
+15. **Customer quotes** *(optional)*: only real quotes customers agreed to share.
+16. **Video** *(optional)*: a link to a product video.
+17. **Questions people ask**: questions and answers.
+18. **Links and buttons**: product website, demo, and the buttons.
+19. **Closing banner**: the message at the bottom of the page.
 
-The form starts with what is on the website now. **Save draft** keeps her work; nothing changes on the website. **Send for review** sends it to you. While it waits, her form is **locked**: she can read it, but to change something she must press **Take back to make changes**, which takes it off your review list until she sends it again.
+The optional parts make the product page longer and more convincing. Anything left empty simply doesn't appear.
+
+The form starts with what is on the website now. **Save draft** keeps her work; nothing changes on the website. Next to **Send for review** there is a small box, **What changed?**, for a short note to you (for example *"Added the Reports feature"*). **Send for review** sends it to you. While it waits, her form is **locked**: she can read it, but to change something she must press **Take back to make changes**, which takes it off your review list until she sends it again.
 
 ### Reviewing and approving
 
 When a form is sent, the people listed in **Settings → "Who gets an email for each new enquiry"** get an email (if nobody is listed, the Super Admins do). You also see **Waiting for review** with a number in the menu, a notice on the dashboard, and a **Waiting for review** button on the product.
 
-1. Open **Products → Waiting for review** and choose TaskPilot.
+1. Open **Products → Waiting for review** and choose TaskPilot. An update says **Update waiting for review**, and the email says *"TaskPilot: an update is waiting for your review"*. If Asha wrote a note about what changed, you see it at the top of the review and in the email.
 2. Each line shows **Now on the website** on the left and **Sent by the product team** on the right, with pictures as small previews. Tick or untick **Only show what changed**.
 3. Then either:
    - **Ask for changes**: write a short note (for example *"Please add two more screenshots"*). Asha sees it on her form and gets an email. Nothing changes on the website.
@@ -353,9 +367,33 @@ When a form is sent, the people listed in **Settings → "Who gets an email for 
      - **Approve and put the page changes live**: everything changes now.
      - **Approve, I'll check the page first**: the product details change now, but the page sections wait in the page editor. It opens straight away; press **Publish** when you are happy.
 
-Approving fills in the product details (name, descriptions, pictures, links, buttons, stage and keywords) and the product page: features go into **Feature cards**, steps into **Steps**, questions into **Questions & answers**, screenshots into **Picture gallery**, and the closing banner into **Call to action banner**. If the page already has that kind of section, the first one is updated and keeps its heading and look. If not, one is added. An empty list leaves the page as it is.
+Approving fills in the product details (name, descriptions, pictures, links, buttons, stage and keywords) and the product page:
 
-Approving **never** puts a hidden product live or hides a live one. Asha gets an email: *"Your changes to TaskPilot were approved"*. If you change your mind, use **Versions** in the page editor to go back.
+| Part of the form | Section on the page |
+|---|---|
+| The problem and how you solve it | **Text and picture** |
+| Who it's for | **Cards** |
+| What it can do | **Feature cards** |
+| A closer look at the main features | one **Text and picture** each, pictures on alternating sides |
+| Results for your customers | **Benefits** |
+| What makes it different | **Cards** ("Why TaskPilot") |
+| Comparison table | **Table** |
+| How it works | **Steps** |
+| Numbers | **Numbers** |
+| More screenshots | **Picture gallery** |
+| Works with | **Logos** (when every tool has a logo) or **Cards** |
+| Technical details & security | **Details list** |
+| Pricing | price plans, shown by **This product's prices** |
+| Customer quotes | customer quotes, shown by **This product's customer quotes** |
+| Video | **Video** |
+| Questions people ask | **Questions & answers** |
+| Closing banner | **Call to action banner** |
+
+New sections are added in a sensible order (problem → who it's for → features → closer looks → results → what makes it different → comparison → how it works → numbers → screenshots → works with → details → pricing → quotes → video → questions → banner). If the section is already there, it is updated and keeps the heading and look you chose. Sections you added yourself are never changed or removed. The form recognises its own **Cards**, **Table** and **Text and picture** sections by their **Link name** (in **Appearance**), such as `who-its-for` or `deep-dive-2`: if you change that name, the form treats the section as yours and adds a new one next time. An empty part leaves the page as it is.
+
+Approving **never** puts a hidden product live or hides a live one. Asha gets an email: *"Your changes to TaskPilot were approved"*.
+
+**Changed your mind?** On the review page, or on the product (**Products → TaskPilot**), press **Go back to the version before the last approval**. After you confirm, the product details, page sections, price plans and customer quotes go back to how they were just before that approval. Changes made to the page after that approval are undone too. You can only go back once per approval; to bring the newer version back, use **Versions** in the page editor.
 
 Only people who can **change products** can approve or ask for changes.
 
@@ -377,9 +415,13 @@ products) to create projects.
 4. Dana signs in, opens Nexora and presses **Connect with Claude → Create my key**. She copies the command shown (it is
    shown only once), opens a terminal in her Nexora project folder, pastes it, types `claude` and says
    *"Fill in my MAAC0 project from this code"*.
-5. Her Claude reads the project, writes the text, adds real screenshots and the logo, and shows her the draft. When she
-   says OK, it saves a draft. Claude is told to leave out made-up numbers, customer quotes and prices, and never to send
+5. Her Claude reads the project, writes a long, complete product page (features, closer looks, what makes it
+   different, a comparison, technical details, 8 to 12 questions…), adds real screenshots and the logo, and shows her the
+   draft, saying which parts it left empty and why. When she says OK, it saves a draft. Claude is told to leave a part
+   empty rather than make up numbers, customer quotes, prices or claims about other companies, and never to send
    passwords or other secrets.
+   *Later updates*: she asks *"Update my MAAC0 project"*. Claude starts from what is on the website, changes only what the
+   code shows has changed, keeps wording someone edited, and writes a short **What changed** note for you.
 6. Dana checks the form, changes what she wants, and presses **Send for review**. You get an email and review it as usual
    (see *Reviewing and approving* below).
 
@@ -391,7 +433,9 @@ products) to create projects.
 | Signed in | They chose a password and can open the product. |
 | Connected to Claude | Their Claude has connected at least once. |
 | Draft saved | A draft is saved (by Claude or by hand). Nothing is on the website yet. |
+| Update in progress | Same as Draft saved, for a product that was approved before or is live. |
 | Waiting for review | They sent it to you. Open **Open review**. |
+| Update waiting for review | They sent an update to a product that was approved before or is live. |
 | Changes requested | You asked for changes; it is back with them. |
 | Approved | You approved it. |
 

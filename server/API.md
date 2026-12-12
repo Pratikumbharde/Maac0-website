@@ -111,7 +111,8 @@ these users call **only** `/api/admin/portal/*`, `GET /api/admin/media` and `/me
 
 The form (`data`) uses the product manifest shape (`docs/PRODUCT-MANIFEST.md`, plain-list form, plus `screenshots`):
 `{ name, tagline, description, websiteUrl, demoUrl, logo, coverImage, screenshots:[{image,caption}], features:[{icon,title,description}], steps:[{title,description}], faq:[{question,answer}], banner:{heading,body}, cta:{primary:{label,url},secondary:{label,url}}, tags:[], maturity }`.
-It is stored on the product as `submission: { data, status: 'draft'|'submitted'|'changes_requested'|'approved', note, updatedAt, submittedAt, reviewedAt, by, reviewedBy }` (`select: false`: never returned by the product endpoints).
+It is stored on the product as `submission: { data, status: 'draft'|'submitted'|'changes_requested'|'approved', note, changeNote, updatedAt, submittedAt, reviewedAt, approvedAt, by, reviewedBy }` (`select: false`: never returned by the product endpoints).
+A form is an **update** when the product had an approved form before (`approvedAt`) or is live: `submission.label` is then "Update in progress" / "Update waiting for review" / "Changes requested for the update", and `submission.isUpdate` is true.
 Schema and mapping: `server/src/lib/productForm.js`.
 
 | Method | Path | Notes |
@@ -119,14 +120,17 @@ Schema and mapping: `server/src/lib/productForm.js`.
 | GET | `/portal/products` | the owner's products → `{ items:[{ _id,name,slug,logo,tagline,status,maturity, submission:{ status ('not_started'…), label, note, updatedAt, submittedAt, reviewedAt } }] }` |
 | GET | `/portal/products/:id` | `{ product, form, submission }`. `form` = the saved draft, or (none yet / approved) pre-filled from the product and its first featuresGrid / workflow / faq / gallery / cta sections. 403 for a product not linked to the user |
 | PUT | `/portal/products/:id` | `{ data }` Save draft (empty list rows dropped; the live product is untouched). 409 while waiting for review |
-| POST | `/portal/products/:id/submit` | `{ data }` → status `submitted`; needs name, tagline and complete list rows (400 with `errors` at e.g. `faq.0.answer`). Emails Settings → `leadNotifyEmails` (+ `LEAD_NOTIFY_TO`), or the Super Admins when empty |
+| POST | `/portal/products/:id/submit` | `{ data, changeNote? }` (≤ 1000 chars, "what changed") → status `submitted`; needs name, tagline and complete list rows (400 with `errors` at e.g. `faq.0.answer`). Emails Settings → `leadNotifyEmails` (+ `LEAD_NOTIFY_TO`), or the Super Admins when empty |
 | POST | `/portal/products/:id/withdraw` | take it back from review (status `draft`) so it can be edited |
 | GET | `/reviews` | `products:read` → `{ count, items:[{ _id,name,slug,logo,status,submittedAt,by:{name,email} }] }` (status `submitted`) |
-| GET | `/reviews/:id` | `products:read` → `{ product, current (form shape, from the live product), submitted, submission, hasPageDraft }` |
+| GET | `/reviews/:id` | `products:read` → `{ product, current (form shape, from the live product), submitted, submission (+ changeNote, isUpdate), hasPageDraft, undo: { available, approvedAt?, by? } }` |
 | POST | `/reviews/:id/approve` | `products:write`, `{ mode: 'live'\|'draft' }`. Sets name, tagline, description, websiteUrl, demoUrl, logo, coverImage, tags, maturity, cta (never status/slug/category). Sections: features → first `featuresGrid` (items), steps → `workflow`, faq → `faq`, screenshots → `gallery`, banner + cta → `cta`; the first section of each type is updated (heading/intro/style kept), otherwise one is inserted in the order hero, featuresGrid, gallery, workflow, faq, cta; empty lists leave the page alone. `live`: sections replaced like a publish, with versions before/after (and an existing builder draft gets the same changes). `draft`: written to the BuilderDraft → open `editUrl`. Emails the submitter → `{ ok, mode, changes:[{type,action}], emailSent, editUrl }` |
 | POST | `/reviews/:id/request-changes` | `products:write`, `{ note }` → status `changes_requested`, emails the submitter |
+| POST | `/reviews/:id/undo-approval` | `products:write`. Goes back to the restore point saved just before the last approval (a ContentVersion with `snapshot.beforeApproval`): the product's form fields, its live sections, the page-editor draft (or none) and the product team's own price plans / testimonials. A version of the current state is saved first (so it can be reversed from Versions), the restore point is marked used (`snapshot.undoneAt`), audit `undo_approval`. 409 when there is nothing to undo |
 
-Audit actions: `invite`, `resend_invite`, `cancel_invite`, `set_password`, `forgot_password`, `save_draft`, `submit_for_review`, `withdraw_from_review`, `approve_submission`, `request_changes`.
+**Form parts → sections** (`server/src/lib/productForm.js`, `SLOTS`, in page order): problem → `textImage` (`style.anchor` `the-problem`; problem = intro, solution = body), audiences → `cards` (`who-its-for`), features → first `featuresGrid`, deepDives → `textImage` each (`deep-dive-1`…, image sides alternate when added), benefits → first `benefits`, differentiators → `cards` (`what-makes-it-different`, heading "Why <name>"), comparison → `table` (`comparison`), steps → first `workflow`, stats → first `stats`, screenshots → first `gallery`, integrations → `logos` when every tool has a logo, else `cards` (`works-with`), specs → first `specs`, pricing → `PricingPlan` records (`fromProductTeam: true`, published) + a `pricing` section, testimonials → `Testimonial` records (`fromProductTeam: true`, approved) + a `testimonials` section, video → first `video`, faq → first `faq`, banner + cta → first `cta`. Marked parts are found by their anchor so the admin's own sections of the same type are never touched; updated sections keep heading/intro/style; a second approval updates in place (deep dives beyond the number sent are removed); sections the admin added are never removed. Empty parts leave the page alone; pricing/testimonials replace only the `fromProductTeam` records.
+
+Audit actions: `invite`, `resend_invite`, `cancel_invite`, `set_password`, `forgot_password`, `save_draft`, `submit_for_review`, `withdraw_from_review`, `approve_submission`, `request_changes`, `undo_approval`.
 
 ## Projects and "Connect with Claude" — `/api/admin/projects`, `/api/admin/portal/products/:id/claude`
 
@@ -168,9 +172,9 @@ Tools (all on the key's ONE product; there is no product argument):
 
 | Tool | Input | Does |
 |---|---|---|
-| `maac0_project_info` | — | product name, website status, stage, review status (+ note), `canSaveDraft`, what MAAC0 needs, `guidance` (read the code; real customer copy; NEVER placeholder numbers/testimonials/prices; NEVER secrets/env values; show the developer and get their OK before saving), `currentForm`, `portalLink` |
+| `maac0_project_info` | — | product name, website status, stage, review status (+ note), `canSaveDraft`, what MAAC0 needs, `guidance` (read the code; real customer copy; NEVER placeholder numbers/testimonials/prices; NEVER secrets/env values; show the developer and get their OK before saving; write a complete long page; never invent numbers/quotes/prices/competitor claims; leave parts empty and say why; for an update: start from currentForm, change only what changed, send a changeNote), `isUpdate`, `emptyParts`, `currentForm`, `portalLink` |
 | `maac0_save_draft` | `{ form }` (portal form shape, validated by `productFormSchema`) | same as **Save draft**; refused while waiting for review |
 | `maac0_upload_picture` | `{ filename, base64, alt? }` | png/jpg/webp/gif/avif/svg up to 5 MB, decoded and stored like a normal upload (folder `product-teams`, `uploadedBy` = the developer) → `{ url, width, height }` |
-| `maac0_send_for_review` | `{ form? }` (omit to send the saved draft) | same as **Send for review** (checks required fields, emails reviewers) |
+| `maac0_send_for_review` | `{ form?, changeNote? }` (omit `form` to send the saved draft; `changeNote` ≤ 1000 chars) | same as **Send for review** (checks required fields, emails reviewers) |
 
 Tool errors come back as `isError: true` results with plain text (e.g. "Some fields need fixing … - tagline: …").

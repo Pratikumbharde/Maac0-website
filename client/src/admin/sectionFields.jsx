@@ -148,7 +148,7 @@ export const appearanceFor = (type) =>
   APPEARANCE_FIELDS.filter((f) => !f.only || f.only(type)).map(({ only, ...f }) => f); // eslint-disable-line no-unused-vars
 
 /* ---------- Table grid editor (columns + rows) ---------- */
-function TableGrid({ value, onChange, disabled }) {
+export function TableGrid({ value, onChange, disabled }) {
   const v = value || {};
   const columns = Array.isArray(v.columns) ? v.columns : [];
   const rows = Array.isArray(v.rows) ? v.rows : [];

@@ -57,11 +57,12 @@ function validateSections(list, ownerType, owner) {
   return out;
 }
 
-export async function snapshot(ownerType, owner, by, note) {
+/** Save a version of the live sections (shown in "Versions"). `extra` is stored with it (e.g. the product approval restore point). */
+export async function snapshot(ownerType, owner, by, note, extra = {}) {
   const sections = await M.Section.find({ ownerType, owner }).sort({ order: 1 }).lean();
   const doc = await OWNERS[ownerType].findById(owner).lean();
   const fields = ownerType === 'Page' ? Object.fromEntries(Object.keys(pageFieldsSchema.shape).map((k) => [k, doc?.[k]])) : {};
-  await M.ContentVersion.create({ ownerType, owner, by, note, snapshot: { sections: sections.map(clean), fields, status: doc?.status } });
+  await M.ContentVersion.create({ ownerType, owner, by, note, snapshot: { ...extra, sections: sections.map(clean), fields, status: doc?.status } });
   const old = await M.ContentVersion.find({ ownerType, owner }).sort({ createdAt: -1 }).skip(KEEP_VERSIONS).select('_id').lean();
   if (old.length) await M.ContentVersion.deleteMany({ _id: { $in: old.map((o) => o._id) } });
 }

@@ -150,13 +150,17 @@ export function resetEmail({ siteName, name, link }) {
   };
 }
 
-export function submittedEmail({ siteName, productName, byName, link }) {
+export function submittedEmail({ siteName, productName, byName, link, isUpdate = false, changeNote = '' }) {
   return {
-    subject: `${productName}: new details are waiting for your review`,
+    subject: isUpdate ? `${productName}: an update is waiting for your review` : `${productName}: new details are waiting for your review`,
     ...layout({
       siteName,
-      heading: `${productName} is waiting for review`,
-      paragraphs: [`${byName} from the ${productName} team has sent new details for the product page.`, 'Open the review to compare them with what is on the website now, then approve them or ask for changes.'],
+      heading: isUpdate ? `An update to ${productName} is waiting for review` : `${productName} is waiting for review`,
+      paragraphs: [
+        isUpdate ? `${byName} from the ${productName} team has sent an update for the product page.` : `${byName} from the ${productName} team has sent new details for the product page.`,
+        ...(changeNote ? [`What changed, in their words: ${changeNote}`] : []),
+        'Open the review to compare them with what is on the website now, then approve them or ask for changes.',
+      ],
       button: { label: 'Open the review', url: link },
     }),
   };

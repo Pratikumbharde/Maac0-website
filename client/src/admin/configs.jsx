@@ -9,7 +9,7 @@ import { StatusBadge } from './ui';
 import { useToast } from './providers';
 import { useAuthAware } from './guards';
 import { ImportFromWebsiteButton, ImportNotice, UpdateFromWebsiteButton } from './ImportProduct';
-import { ProductReviewBadge } from './portal/shared';
+import { ProductReviewBadge, UndoApprovalButton } from './portal/shared';
 
 /* ---------- shared field fragments ---------- */
 // Plain-language option names (the stored values stay the same).
@@ -135,7 +135,7 @@ export const productsConfig = {
     cols.updated,
   ],
   rowActions: withVisual('Product', quickPublish('/admin/products')),
-  headerActions: (ctx) => <>{visualHeader('Product')(ctx)}<ProductThemeLink item={ctx.item} isNew={ctx.isNew} /><UpdateFromWebsiteButton {...ctx} /><ProductReviewBadge item={ctx.item} isNew={ctx.isNew} /></>,
+  headerActions: (ctx) => <>{visualHeader('Product')(ctx)}<ProductThemeLink item={ctx.item} isNew={ctx.isNew} /><UpdateFromWebsiteButton {...ctx} /><ProductReviewBadge item={ctx.item} isNew={ctx.isNew} />{!ctx.isNew && ctx.item?._id && <UndoApprovalButton productId={ctx.item._id} productName={ctx.item.name} onDone={ctx.reload} />}</>,
   listActions: (ctx) => <ImportFromWebsiteButton {...ctx} />,
   editorNotice: (ctx) => <ImportNotice {...ctx} />,
   publicPath: (p) => (p.slug ? `/products/${p.slug}${p.status === 'published' ? '' : '?preview=1'}` : null),
