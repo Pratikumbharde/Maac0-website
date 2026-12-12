@@ -236,3 +236,48 @@ describe('seo endpoints', () => {
     assert.match(res.text, /Disallow: \/admin/);
   });
 });
+
+describe('dynamic site settings', () => {
+  test('bootstrap returns defaults for sections, headings, labels and theme', async () => {
+    const { body } = await request(app).get('/api/public/bootstrap');
+    const s = body.settings;
+    assert.equal(s.home.sections[0].key, 'hero');
+    assert.ok(s.home.sections.find((x) => x.key === 'featured').title);
+    assert.equal(s.pageHeaders.products.title, 'Discover the ecosystem.');
+    assert.equal(s.labels.exploreProduct, 'Explore product');
+    assert.match(s.theme.lime, /^#[0-9a-f]{6}$/i);
+    assert.equal(s.leadNotifyEmails, undefined);
+  });
+
+  test('admin edits are stored, reordered and merged with defaults', async () => {
+    const res = await admin.put('/api/admin/settings').send({
+      home: { heroTitle: 'Hello', sections: [{ key: 'resources', enabled: true, title: 'Read more' }, { key: 'hero', enabled: false }, { key: 'bogus', enabled: true }] },
+      pageHeaders: { products: { title: 'All our apps' } },
+      labels: { exploreProduct: 'Open product' },
+      theme: { lime: '#ff0000', radius: '12' },
+    });
+    assert.equal(res.status, 200);
+    const { body } = await request(app).get('/api/public/bootstrap');
+    const s = body.settings;
+    assert.deepEqual(s.home.sections.slice(0, 2).map((x) => [x.key, x.enabled]), [['resources', true], ['hero', false]]);
+    assert.equal(s.home.sections.find((x) => x.key === 'resources').title, 'Read more');
+    assert.equal(s.home.sections.find((x) => x.key === 'resources').ctaUrl, '/resources'); // default filled in
+    assert.ok(!s.home.sections.some((x) => x.key === 'bogus'));
+    assert.equal(s.home.sections.length, 14); // missing sections appended
+    assert.equal(s.home.heroTitle, 'Hello');
+    assert.equal(s.pageHeaders.products.title, 'All our apps');
+    assert.equal(s.pageHeaders.products.overline, 'All products');
+    assert.equal(s.labels.exploreProduct, 'Open product');
+    assert.equal(s.labels.watchDemo, 'Watch demo');
+    assert.equal(s.theme.lime, '#ff0000');
+    assert.equal(s.theme.radius, 12);
+    assert.equal(s.theme.ink, '#202522');
+  });
+
+  test('invalid theme values are rejected', async () => {
+    const bad = await admin.put('/api/admin/settings').send({ theme: { lime: 'red;}body{display:none' } });
+    assert.equal(bad.status, 400);
+    const badFont = await admin.put('/api/admin/settings').send({ theme: { fontFamily: 'x;}</style>' } });
+    assert.equal(badFont.status, 400);
+  });
+});

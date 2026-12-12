@@ -1,18 +1,21 @@
 import { Link } from 'react-router';
 import { useApi } from '@/lib/hooks';
 import { EmptyState, ErrorState } from '@/components/ui';
+import { useSite } from '../context';
 import PageSeo from '../components/PageSeo';
 import { Arrow, CardGridSkeleton, PageHead, Reveal } from '../components/common';
 import { CtaBand } from '../sections/Sections';
 
 export default function Solutions() {
+  const { pageHeaders } = useSite();
+  const head = pageHeaders.solutions;
   const { data, error, loading, reload } = useApi('/public/solutions');
   const items = data?.items || [];
   return (
     <div className="wrap">
-      <PageSeo title="Industry solutions" description="Software solutions for the challenges of your industry." />
-      <PageHead overline="Solutions" title="Software for the way your industry works.">
-        Explore the challenges we focus on in each industry and the products that address them.
+      <PageSeo title={head.overline || head.title} description="Software solutions for the challenges of your industry." />
+      <PageHead overline={head.overline} title={head.title}>
+        {head.intro}
       </PageHead>
       {error && !data ? (
         <ErrorState error={error} onRetry={reload} />

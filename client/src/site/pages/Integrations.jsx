@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { useApi, useDebounced } from '@/lib/hooks';
 import { qs } from '@/lib/api';
 import { Button, EmptyState, ErrorState } from '@/components/ui';
+import { useSite } from '../context';
 import PageSeo from '../components/PageSeo';
 import { CardGridSkeleton, PageHead, Pill } from '../components/common';
 import { CtaBand, IntegrationCard } from '../sections/Sections';
@@ -10,6 +11,8 @@ import { CtaBand, IntegrationCard } from '../sections/Sections';
 const KINDS = { native: 'Native', partner: 'Partner', api: 'API-based', planned: 'Planned' };
 
 export default function Integrations() {
+  const { pageHeaders } = useSite();
+  const head = pageHeaders.integrations;
   const [params, setParams] = useSearchParams();
   const f = { q: params.get('q') || '', category: params.get('category') || '', kind: params.get('kind') || '' };
   const [q, setQ] = useState(f.q);
@@ -31,9 +34,9 @@ export default function Integrations() {
 
   return (
     <div className="wrap">
-      <PageSeo title="Integrations" description="Integrations supported by our products — native, partner and API-based connections." />
-      <PageHead overline="Integration directory" title="Connect the tools you already use.">
-        Every listing shows whether it is native, partner-built, API-based or planned, and which products it supports.
+      <PageSeo title={head.overline || head.title} description="Integrations supported by our products — native, partner and API-based connections." />
+      <PageHead overline={head.overline} title={head.title}>
+        {head.intro}
       </PageHead>
 
       <div role="search" className="card mb-6 grid gap-3 p-4 md:grid-cols-[2fr_1fr] md:items-end">

@@ -2,12 +2,15 @@ import { useSearchParams } from 'react-router';
 import { useApi } from '@/lib/hooks';
 import { qs } from '@/lib/api';
 import { Button, EmptyState, ErrorState } from '@/components/ui';
+import { useSite } from '../context';
 import PageSeo from '../components/PageSeo';
 import { DemoCard, DEMO_TYPE } from '../components/cards';
 import { CardGridSkeleton, PageHead, Pill } from '../components/common';
 import { CtaBand } from '../sections/Sections';
 
 export default function Demos() {
+  const { pageHeaders } = useSite();
+  const head = pageHeaders.demos;
   const [params, setParams] = useSearchParams();
   const f = { product: params.get('product') || '', category: params.get('category') || '', type: params.get('type') || '' };
   const update = (patch) => {
@@ -30,9 +33,9 @@ export default function Demos() {
 
   return (
     <div className="wrap">
-      <PageSeo title="Product demos" description="Watch product videos, take guided walkthroughs and explore interactive demos with sample data." />
-      <PageHead overline="Demo center" title="See the products in action.">
-        Watch short videos, follow guided walkthroughs or explore a demo environment with sample data — no sign-up needed.
+      <PageSeo title={head.overline || head.title} description="Watch product videos, take guided walkthroughs and explore interactive demos with sample data." />
+      <PageHead overline={head.overline} title={head.title}>
+        {head.intro}
       </PageHead>
 
       <div className="card mb-6 flex flex-wrap items-end gap-3 p-4">

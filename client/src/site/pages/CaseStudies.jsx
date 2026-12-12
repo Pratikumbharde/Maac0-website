@@ -1,17 +1,20 @@
 import { useApi } from '@/lib/hooks';
 import { ButtonLink, EmptyState, ErrorState } from '@/components/ui';
+import { useSite } from '../context';
 import PageSeo from '../components/PageSeo';
 import { CaseStudyCard } from '../components/cards';
 import { CardGridSkeleton, PageHead } from '../components/common';
 
 export default function CaseStudies() {
+  const { pageHeaders } = useSite();
+  const head = pageHeaders.caseStudies;
   const { data, error, loading, reload } = useApi('/public/case-studies');
   const items = data?.items || [];
   return (
     <div className="wrap">
-      <PageSeo title="Case studies" description="Verified customer stories." />
-      <PageHead overline="Case studies" title="Verified customer stories.">
-        Every story here is published with the customer’s approval.
+      <PageSeo title={head.overline || head.title} description="Verified customer stories." />
+      <PageHead overline={head.overline} title={head.title}>
+        {head.intro}
       </PageHead>
       {error && !data ? (
         <ErrorState error={error} onRetry={reload} />

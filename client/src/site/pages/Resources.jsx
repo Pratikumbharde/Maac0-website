@@ -4,11 +4,14 @@ import { useApi, useDebounced } from '@/lib/hooks';
 import { qs } from '@/lib/api';
 import { RESOURCE_TYPES } from '@/lib/format';
 import { ButtonLink, EmptyState, ErrorState } from '@/components/ui';
+import { useSite } from '../context';
 import PageSeo from '../components/PageSeo';
 import { ResourceCard } from '../components/cards';
 import { CardGridSkeleton, PageHead, Pagination, Pill } from '../components/common';
 
 export default function Resources() {
+  const { pageHeaders } = useSite();
+  const head = pageHeaders.resources;
   const [params, setParams] = useSearchParams();
   const f = { type: params.get('type') || '', q: params.get('q') || '', page: params.get('page') || '' };
   const [q, setQ] = useState(f.q);
@@ -29,9 +32,9 @@ export default function Resources() {
 
   return (
     <div className="wrap">
-      <PageSeo title="Resources" description="Guides, tutorials, product announcements, documentation and articles." />
-      <PageHead overline="Resources" title="Learn, explore and grow." actions={<ButtonLink to="/case-studies" variant="secondary">Case studies →</ButtonLink>}>
-        Product guides, tutorials, announcements, documentation and articles from our team.
+      <PageSeo title={head.overline || head.title} description="Guides, tutorials, product announcements, documentation and articles." />
+      <PageHead overline={head.overline} title={head.title} actions={<ButtonLink to="/case-studies" variant="secondary">Case studies →</ButtonLink>}>
+        {head.intro}
       </PageHead>
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Resource type" className="flex flex-wrap gap-2">

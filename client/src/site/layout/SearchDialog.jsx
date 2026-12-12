@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useApi, useDebounced } from '@/lib/hooks';
 import { qs } from '@/lib/api';
 import { Spinner } from '@/components/ui';
+import { useSite } from '../context';
 
 const GROUPS = [
   ['products', 'Products', (x) => `/products/${x.slug}`, (x) => x.name, (x) => x.tagline],
@@ -13,6 +14,7 @@ const GROUPS = [
 ];
 
 export default function SearchDialog({ open, onClose }) {
+  const { t } = useSite();
   const ref = useRef(null);
   const [q, setQ] = useState('');
   const dq = useDebounced(q.trim(), 250);
@@ -43,8 +45,8 @@ export default function SearchDialog({ open, onClose }) {
           autoFocus
           type="search"
           className="w-full bg-transparent px-2 py-2 text-[16px] outline-none"
-          placeholder="Search products, solutions, demos, integrations…"
-          aria-label="Search"
+          placeholder={t('searchPlaceholder')}
+          aria-label={t('search')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -56,7 +58,7 @@ export default function SearchDialog({ open, onClose }) {
       <div className="max-h-[60vh] overflow-auto p-3" aria-live="polite">
         {dq.length < 2 && <p className="p-3 text-[14px] text-[#647069]">Type at least two characters to search.</p>}
         {error && <p className="p-3 text-[14px] text-[#b42318]">Search is unavailable right now. Please try again.</p>}
-        {data && dq.length >= 2 && !loading && total === 0 && <p className="p-3 text-[14px] text-[#647069]">No results for “{dq}”.</p>}
+        {data && dq.length >= 2 && !loading && total === 0 && <p className="p-3 text-[14px] text-[#647069]">{t('noResults')}</p>}
         {data &&
           dq.length >= 2 &&
           GROUPS.map(([key, label, href, name, sub]) =>

@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
-import { ButtonLink, Img, MaturityBadge } from '@/components/ui';
-import { LogoTile } from './common';
+import { ButtonLink, Img } from '@/components/ui';
+import { useSite } from '../context';
+import { LogoTile, Maturity } from './common';
 
 /** Demo destination: internal demo page if known, else external demo URL. */
 export function demoLink(p) {
@@ -11,6 +12,7 @@ export function demoLink(p) {
 }
 
 export default function ProductCard({ product: p, showCover = true }) {
+  const { t } = useSite();
   const demo = demoLink(p);
   return (
     <article className="card card-link flex h-full flex-col overflow-hidden">
@@ -22,7 +24,7 @@ export default function ProductCard({ product: p, showCover = true }) {
       <div className="flex flex-1 flex-col gap-2 p-5">
         <div className="flex items-start justify-between gap-3">
           <LogoTile src={p.logo} name={p.name} />
-          <MaturityBadge maturity={p.maturity} />
+          <Maturity maturity={p.maturity} />
         </div>
         {p.category?.name && (
           <Link to={`/categories/${p.category.slug}`} className="text-[12px] text-muted hover:text-ink hover:underline">
@@ -37,11 +39,11 @@ export default function ProductCard({ product: p, showCover = true }) {
         {p.tagline && <p className="text-[14px] text-muted">{p.tagline}</p>}
         <div className="mt-auto flex flex-wrap gap-2 pt-3">
           <ButtonLink to={`/products/${p.slug}`} variant="primary" size="sm" aria-label={`Explore ${p.name}`}>
-            Explore product ↗
+            {t('exploreProduct')} ↗
           </ButtonLink>
           {demo && (
             <ButtonLink to={demo} variant="secondary" size="sm" aria-label={`Watch ${p.name} demo`}>
-              ▶ Watch demo
+              ▶ {t('watchDemo')}
             </ButtonLink>
           )}
         </div>

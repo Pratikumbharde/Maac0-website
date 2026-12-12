@@ -42,13 +42,14 @@ export function SmartLink({ to, children, ...rest }) {
   );
 }
 
-export function MaturityBadge({ maturity, className }) {
+/** `label` optionally overrides the default wording (e.g. CMS-edited labels on the public site). */
+export function MaturityBadge({ maturity, label, className }) {
   const m = MATURITY[maturity];
   if (!m) return null;
   return (
     <span className={cx('inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold', m.className, className)}>
       <span aria-hidden="true">●</span>
-      <span>{m.label}</span>
+      <span>{label || m.label}</span>
     </span>
   );
 }

@@ -204,6 +204,8 @@ export const navigationSchema = z.object({
   footer: z.array(z.object({ title: str(80), links: z.array(z.object({ label: str(80), url })).max(30) })).max(8),
 });
 
+const hex = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Use a 6-digit hex colour like #d7f969');
+
 export const settingsSchema = z
   .object({
     siteName: str(80),
@@ -216,7 +218,34 @@ export const settingsSchema = z
       .partial(),
     social: z.array(z.object({ label: str(60), url })).max(12),
     announcement: z.object({ enabled: z.boolean(), text: str(200), url }).partial(),
-    home: z.record(z.string(), z.any()),
+    home: z
+      .object({
+        sections: z
+          .array(
+            z.object({
+              key: str(40),
+              enabled: z.boolean().default(true),
+              overline: str(120).optional(),
+              title: str(200).optional(),
+              subtitle: str(600).optional(),
+              ctaLabel: str(80).optional(),
+              ctaUrl: url.optional(),
+            }).passthrough(),
+          )
+          .max(40)
+          .optional(),
+      })
+      .catchall(z.any()),
+    pageHeaders: z.record(z.string().max(40), z.object({ overline: str(120), title: str(200), intro: str(600) }).partial().passthrough()),
+    labels: z.record(z.string().max(60), z.string().trim().max(300)),
+    theme: z
+      .object({
+        ink: hex, muted: hex, lime: hex, limeStrong: hex, onLime: hex, mint: hex, mintSoft: hex, moss: hex, forest: hex, teal: hex, deep: hex,
+        fontFamily: z.string().trim().max(200).regex(/^[\w\s'",.\-]*$/, 'Letters, spaces, quotes and commas only'),
+        radius: z.coerce.number().min(0).max(40),
+        defaultMode: z.enum(['light', 'dark', 'system']),
+      })
+      .partial(),
     seo: z.object({ defaultTitle: str(120), titleTemplate: str(120), defaultDescription: str(320), ogImage: url }).partial(),
     leadNotifyEmails: z.array(z.string().trim().email()).max(10),
     privacyNotice: text(2000),

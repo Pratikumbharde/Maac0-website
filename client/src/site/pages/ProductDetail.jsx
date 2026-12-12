@@ -1,6 +1,7 @@
 import { useParams, useSearchParams } from 'react-router';
 import { useApi } from '@/lib/hooks';
 import { ButtonLink, ErrorState, LoadingBlock, Badge } from '@/components/ui';
+import { useSite } from '../context';
 import PageSeo, { breadcrumbLd } from '../components/PageSeo';
 import Markdown from '../components/Markdown';
 import ProductCard, { demoLink } from '../components/ProductCard';
@@ -13,6 +14,7 @@ import NotFound from './NotFound';
 
 export default function ProductDetail() {
   const { slug } = useParams();
+  const { t } = useSite();
   const [params] = useSearchParams();
   const preview = params.get('preview') === '1';
   const { data, error, loading, reload } = useApi(`/public/products/${encodeURIComponent(slug)}${preview ? '?preview=1' : ''}`, { keepPrevious: false });
@@ -75,8 +77,8 @@ export default function ProductDetail() {
             subheading: p.tagline,
             image: p.coverImage,
             imageAlt: `${p.name} interface`,
-            primaryCta: p.cta?.primary?.label ? p.cta.primary : { label: 'Request a demo', url: '#request-demo' },
-            secondaryCta: p.cta?.secondary?.label ? p.cta.secondary : demo ? { label: '▶ Watch demo', url: demo } : p.websiteUrl ? { label: 'Visit product website ↗', url: p.websiteUrl } : null,
+            primaryCta: p.cta?.primary?.label ? p.cta.primary : { label: t('requestDemo'), url: '#request-demo' },
+            secondaryCta: p.cta?.secondary?.label ? p.cta.secondary : demo ? { label: `▶ ${t('watchDemo')}`, url: demo } : p.websiteUrl ? { label: 'Visit product website ↗', url: p.websiteUrl } : null,
           }}
         />
       )}
@@ -106,8 +108,8 @@ export default function ProductDetail() {
                 <div>
                   <h3 className="mb-2 text-[13px] font-semibold">Tags</h3>
                   <div className="flex flex-wrap gap-1.5">
-                    {p.tags.map((t) => (
-                      <Badge key={t}>{t}</Badge>
+                    {p.tags.map((tag) => (
+                      <Badge key={tag}>{tag}</Badge>
                     ))}
                   </div>
                 </div>
@@ -141,7 +143,7 @@ export default function ProductDetail() {
 
       {related.length > 0 && (
         <Section>
-          <SectionHead overline="Related products" title="Explore more of the ecosystem" />
+          <SectionHead overline={t('relatedProducts')} title="Explore more of the ecosystem" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {related.slice(0, 4).map((r) => (
               <ProductCard key={r.slug} product={r} showCover={false} />

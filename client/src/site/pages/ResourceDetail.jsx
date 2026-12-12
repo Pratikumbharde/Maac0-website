@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router';
 import { useApi } from '@/lib/hooks';
 import { formatDate, RESOURCE_TYPES } from '@/lib/format';
 import { Badge, ButtonLink, ErrorState, Img, LoadingBlock } from '@/components/ui';
+import { useSite } from '../context';
 import PageSeo, { breadcrumbLd } from '../components/PageSeo';
 import Markdown from '../components/Markdown';
 import { ResourceCard } from '../components/cards';
@@ -10,6 +11,7 @@ import NotFound from './NotFound';
 
 export default function ResourceDetail() {
   const { slug } = useParams();
+  const { labels } = useSite();
   const { data, error, loading, reload } = useApi(`/public/resources/${encodeURIComponent(slug)}`, { keepPrevious: false });
   if (loading && !data) return <LoadingBlock className="min-h-[60vh]" />;
   if (error?.status === 404) return <NotFound />;
@@ -64,7 +66,7 @@ export default function ResourceDetail() {
         )}
         {r.products?.filter((p) => p?.slug).length > 0 && (
           <div className="mt-6 flex flex-wrap items-center gap-2 text-[13px]">
-            <span className="text-muted">Related products:</span>
+            <span className="text-muted">{labels.relatedProducts}:</span>
             {r.products.filter((p) => p?.slug).map((p) => (
               <ButtonLink key={p.slug} to={`/products/${p.slug}`} variant="secondary" size="sm">
                 {p.name}

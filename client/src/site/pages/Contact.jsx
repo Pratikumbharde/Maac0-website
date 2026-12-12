@@ -14,7 +14,8 @@ const INTRO = {
 };
 
 export default function Contact() {
-  const { settings } = useSite();
+  const { settings, pageHeaders } = useSite();
+  const head = pageHeaders.contact;
   const [params, setParams] = useSearchParams();
   const type = ENQUIRY_TYPES[params.get('type')] ? params.get('type') : 'sales';
   const productSlug = params.get('product') || undefined;
@@ -27,9 +28,10 @@ export default function Contact() {
 
   return (
     <div className="wrap">
-      <PageSeo title="Contact us" description="Contact sales, request a demo, get support or ask a question." />
-      <PageHead overline="Contact" title="How can we help?">
-        {INTRO[type]}
+      <PageSeo title={head.overline || head.title} description="Contact sales, request a demo, get support or ask a question." />
+      <PageHead overline={head.overline} title={head.title}>
+        {head.intro}
+        <span className="mt-1 block text-[15px]">{INTRO[type]}</span>
       </PageHead>
       <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Enquiry type">
         {Object.entries(ENQUIRY_TYPES).map(([k, v]) => (

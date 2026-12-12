@@ -1,23 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
-import { ButtonLink, MaturityBadge, SmartLink, cx } from '@/components/ui';
+import { ButtonLink, SmartLink, cx } from '@/components/ui';
+import { Maturity } from '../components/common';
 import { useSite } from '../context';
 import SearchDialog from './SearchDialog';
-
-function useTheme() {
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
-  const toggle = () => {
-    const next = !dark;
-    document.documentElement.classList.toggle('dark', next);
-    try {
-      localStorage.setItem('theme', next ? 'dark' : 'light');
-    } catch {
-      /* ignore */
-    }
-    setDark(next);
-  };
-  return [dark, toggle];
-}
 
 function Announcement() {
   const { settings } = useSite();
@@ -60,7 +46,7 @@ function Announcement() {
 }
 
 function ProductsMega({ onNavigate }) {
-  const { categories, megaProducts } = useSite();
+  const { categories, megaProducts, t } = useSite();
   const groups = categories
     .map((c) => ({ ...c, products: megaProducts.filter((p) => p.category?.slug === c.slug) }))
     .filter((g) => g.products.length);
@@ -74,7 +60,7 @@ function ProductsMega({ onNavigate }) {
           </p>
         </div>
         <ButtonLink to="/products" size="sm" onClick={onNavigate}>
-          View all products →
+          {t('viewAll')} →
         </ButtonLink>
       </div>
       {groups.length ? (
@@ -90,7 +76,7 @@ function ProductsMega({ onNavigate }) {
                   <li key={p.slug}>
                     <Link to={`/products/${p.slug}`} onClick={onNavigate} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[13px] hover:bg-sage">
                       <span>{p.name}</span>
-                      {p.maturity && p.maturity !== 'live' && <MaturityBadge maturity={p.maturity} className="!text-[10px]" />}
+                      {p.maturity && p.maturity !== 'live' && <Maturity maturity={p.maturity} className="!text-[10px]" />}
                     </Link>
                   </li>
                 ))}
@@ -152,11 +138,10 @@ function ChildrenMega({ item, onNavigate }) {
 const hasPanel = (item) => (item.mega && item.mega !== 'none') || item.children?.length > 0;
 
 export default function Header() {
-  const { header, headerCta, settings, siteName } = useSite();
+  const { header, headerCta, settings, siteName, dark, toggleDark: toggleTheme } = useSite();
   const [openIdx, setOpenIdx] = useState(-1);
   const [mobile, setMobile] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [dark, toggleTheme] = useTheme();
   const location = useLocation();
   const ref = useRef(null);
 

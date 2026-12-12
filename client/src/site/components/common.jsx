@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { motion, useReducedMotion } from 'motion/react';
-import { Img, cx } from '@/components/ui';
+import { Img, MaturityBadge, cx } from '@/components/ui';
+import { useSite } from '../context';
 
 /** Fade-up on scroll; disabled for reduced-motion users. */
 export function Reveal({ children, className, delay = 0, as = 'div' }) {
@@ -160,6 +161,15 @@ export function Pill({ active, children, ...rest }) {
       {children}
     </button>
   );
+}
+
+const MATURITY_LABEL = { live: 'maturityLive', beta: 'maturityBeta', coming_soon: 'maturityComingSoon' };
+
+/** MaturityBadge using the CMS-editable labels. */
+export function Maturity({ maturity, className }) {
+  const { t } = useSite();
+  const key = MATURITY_LABEL[maturity];
+  return <MaturityBadge maturity={maturity} label={key ? t(key) : undefined} className={className} />;
 }
 
 export const Arrow = () => (

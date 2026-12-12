@@ -1,6 +1,7 @@
 import { useParams } from 'react-router';
 import { useApi } from '@/lib/hooks';
 import { ButtonLink, ErrorState, Img, LoadingBlock } from '@/components/ui';
+import { useSite } from '../context';
 import PageSeo, { breadcrumbLd } from '../components/PageSeo';
 import Markdown from '../components/Markdown';
 import { Breadcrumbs, PageHead } from '../components/common';
@@ -9,6 +10,7 @@ import NotFound from './NotFound';
 
 export default function CaseStudyDetail() {
   const { slug } = useParams();
+  const { t } = useSite();
   const { data, error, loading, reload } = useApi(`/public/case-studies/${encodeURIComponent(slug)}`, { keepPrevious: false });
   if (loading && !data) return <LoadingBlock className="min-h-[60vh]" />;
   if (error?.status === 404) return <NotFound />;
@@ -77,7 +79,7 @@ export default function CaseStudyDetail() {
           )}
         </aside>
       </div>
-      <CtaBand heading="Want results like these?" primary={{ label: 'Request a demo', url: '/contact?type=demo' }} secondary={{ label: 'Explore products', url: '/products' }} />
+      <CtaBand heading="Want results like these?" primary={{ label: t('requestDemo'), url: '/contact?type=demo' }} secondary={{ label: 'Explore products', url: '/products' }} />
     </div>
   );
 }

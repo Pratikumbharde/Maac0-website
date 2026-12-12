@@ -1,7 +1,10 @@
 import { SiteSettings, Navigation } from '../models/index.js';
+import { withDefaults } from './siteDefaults.js';
 
+/** Settings with defaults applied for every editable copy/design key. */
 export async function getSettings() {
-  return (await SiteSettings.findOne({ key: 'site' }).lean()) || (await SiteSettings.create({ key: 'site' })).toObject();
+  const doc = (await SiteSettings.findOne({ key: 'site' }).lean()) || (await SiteSettings.create({ key: 'site' })).toObject();
+  return withDefaults(doc);
 }
 
 export async function getNavigation() {

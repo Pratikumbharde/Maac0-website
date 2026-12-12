@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import { useApi } from '@/lib/hooks';
-import { ButtonLink, ErrorState, MaturityBadge, Skeleton, cx } from '@/components/ui';
+import { ButtonLink, ErrorState, Skeleton, cx } from '@/components/ui';
 import { useSite } from '../context';
 import PageSeo from '../components/PageSeo';
 import ProductCard from '../components/ProductCard';
-import { IpadFrame, Reveal, Section, SectionHead, LogoTile, Arrow, CardGridSkeleton } from '../components/common';
+import { IpadFrame, Reveal, Section, SectionHead, LogoTile, Arrow, CardGridSkeleton, Maturity } from '../components/common';
 import { CtaBand, IntegrationCard, TestimonialsGrid } from '../sections/Sections';
 import { DemoCard, CaseStudyCard, ResourceCard } from '../components/cards';
 
@@ -36,14 +36,15 @@ function Hero({ home, showcase }) {
   );
 }
 
-function Marquee({ products }) {
+function Marquee({ products, cfg }) {
+  const { fill } = useSite();
   const [paused, setPaused] = useState(false);
   if (products.length < 3) return null;
   const items = [...products, ...products];
   return (
     <div className="mb-6">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="overline">Your connected ecosystem</span>
+        {cfg.overline ? <span className="overline">{fill(cfg.overline)}</span> : <span />}
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
           {paused ? 'Play motion' : 'Pause motion'}
         </button>
@@ -70,19 +71,20 @@ function Marquee({ products }) {
   );
 }
 
-function Ecosystem({ home, categories, productCount }) {
+function Ecosystem({ home, categories, productCount, cfg }) {
+  const { fill } = useSite();
   if (!categories.length) return null;
   return (
     <section className="deep-band -mx-4 my-10 px-4 py-16 md:-mx-7 md:rounded-[28px] md:px-12 md:py-20">
       <div className="grid items-center gap-10 lg:grid-cols-2">
         <div>
-          <span className="overline">Ecosystem overview</span>
+          {cfg.overline && <span className="overline">{fill(cfg.overline)}</span>}
           <h2 className="my-3 text-[clamp(34px,4.4vw,60px)] font-[600] leading-[1.04] tracking-[-0.045em] text-white">
             {home.ecosystemTitle || 'Connected products, one platform.'}
           </h2>
           {home.ecosystemBody && <p className="max-w-xl text-[16px]">{home.ecosystemBody}</p>}
           <div className="mt-6 flex flex-wrap gap-2.5">
-            <ButtonLink to="/products">Explore {productCount ? `${productCount} products` : 'products'}</ButtonLink>
+            <ButtonLink to={cfg.ctaUrl || '/products'}>{cfg.ctaLabel || `Explore ${productCount ? `${productCount} products` : 'products'}`}</ButtonLink>
             <ButtonLink to="/integrations" variant="secondary" className="!border-[#ffffff30] !bg-transparent !text-white">
               How products connect
             </ButtonLink>
@@ -115,11 +117,11 @@ function Ecosystem({ home, categories, productCount }) {
   );
 }
 
-function Showcase({ product }) {
+function Showcase({ product, head, requestLabel }) {
   if (!product?.coverImage) return null;
   return (
     <Section>
-      <SectionHead overline="Flagship product" title="See the product in action." />
+      {head}
       <div className="grid items-center gap-10 lg:grid-cols-2">
         <Reveal>
           <IpadFrame src={product.coverImage} alt={`${product.name} interface`} />
@@ -127,7 +129,7 @@ function Showcase({ product }) {
         <Reveal delay={0.08}>
           <div className="flex items-center gap-3">
             <LogoTile src={product.logo} name={product.name} />
-            <MaturityBadge maturity={product.maturity} />
+            <Maturity maturity={product.maturity} />
           </div>
           <span className="overline mt-4 block">{product.category?.name}</span>
           <h3 className="my-2 text-[clamp(28px,3vw,42px)] font-[500] leading-[1.1] tracking-[-0.04em]">{product.name}</h3>
@@ -135,7 +137,7 @@ function Showcase({ product }) {
           <div className="mt-6 flex flex-wrap gap-2.5">
             <ButtonLink to={`/products/${product.slug}`}>Explore {product.name}</ButtonLink>
             <ButtonLink to={`/contact?type=demo&product=${product.slug}`} variant="secondary">
-              Request a demo
+              {requestLabel}
             </ButtonLink>
           </div>
         </Reveal>
@@ -161,8 +163,16 @@ function HomeSkeleton() {
   );
 }
 
+/** Section heading from the CMS section config (overline, title, subtitle, optional CTA). */
+function Head({ cfg, variant = 'secondary' }) {
+  const { fill } = useSite();
+  if (!cfg.overline && !cfg.title && !cfg.subtitle) return null;
+  const action = cfg.ctaLabel && cfg.ctaUrl ? <ButtonLink to={cfg.ctaUrl} variant={variant}>{fill(cfg.ctaLabel)}</ButtonLink> : null;
+  return <SectionHead overline={fill(cfg.overline)} title={fill(cfg.title)} intro={fill(cfg.subtitle)} action={action} />;
+}
+
 export default function Home() {
-  const { settings, siteName } = useSite();
+  const { settings, siteName, homeSections, t } = useSite();
   const { data, error, loading, reload } = useApi('/public/home');
   const home = settings.home || {};
 
@@ -191,30 +201,25 @@ export default function Home() {
   const { categories = [], solutions = [], demos = [], integrations = [], testimonials = [], caseStudies = [], resources = [] } = data;
   const advantages = home.advantages || [];
 
-  return (
-    <div className="wrap">
-      {seo}
-      <Hero home={home} showcase={showcase} />
-      <Marquee products={featured} />
-
-      {featured.length > 0 && (
+  /** One renderer per section key; each returns null when it has nothing to show. */
+  const renderers = {
+    hero: () => <Hero home={home} showcase={showcase} />,
+    marquee: (cfg) => <Marquee products={featured} cfg={cfg} />,
+    featured: (cfg) =>
+      featured.length > 0 && (
         <Section>
-          <SectionHead
-            overline="Featured products"
-            title="Find the right software for every business need."
-            action={<ButtonLink to="/products" variant="dark">View all {data.productCount ? `${data.productCount} ` : ''}products →</ButtonLink>}
-          />
+          <Head cfg={cfg} variant="dark" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {featured.slice(0, 8).map((p) => (
               <ProductCard key={p.slug} product={p} showCover={false} />
             ))}
           </div>
         </Section>
-      )}
-
-      {categories.length > 0 && (
+      ),
+    categories: (cfg) =>
+      categories.length > 0 && (
         <Section>
-          <SectionHead overline="Product categories" title="Browse by business need." />
+          <Head cfg={cfg} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {categories.map((c, i) => (
               <Reveal key={c.slug} delay={Math.min(i, 6) * 0.04}>
@@ -232,14 +237,13 @@ export default function Home() {
             ))}
           </div>
         </Section>
-      )}
-
-      <Ecosystem home={home} categories={categories} productCount={data.productCount} />
-      <Showcase product={showcase} />
-
-      {solutions.length > 0 && (
+      ),
+    ecosystem: (cfg) => <Ecosystem home={home} categories={categories} productCount={data.productCount} cfg={cfg} />,
+    showcase: (cfg) => <Showcase product={showcase} head={<Head cfg={cfg} />} requestLabel={t('requestDemo')} />,
+    solutions: (cfg) =>
+      solutions.length > 0 && (
         <Section>
-          <SectionHead overline="Industry solutions" title="Built around the way your industry works." action={<ButtonLink to="/solutions" variant="secondary">All solutions →</ButtonLink>} />
+          <Head cfg={cfg} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {solutions.slice(0, 6).map((s) => (
               <Link key={s.slug} to={`/solutions/${s.slug}`} className="card card-link flex h-full flex-col p-6">
@@ -255,51 +259,51 @@ export default function Home() {
             ))}
           </div>
         </Section>
-      )}
-
-      {demos.length > 0 && (
+      ),
+    demos: (cfg) =>
+      demos.length > 0 && (
         <Section>
-          <SectionHead overline="Product demos" title="See how it works before you talk to us." action={<ButtonLink to="/demos" variant="secondary">Demo center →</ButtonLink>} />
+          <Head cfg={cfg} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {demos.slice(0, 3).map((d) => (
               <DemoCard key={d.slug} demo={d} />
             ))}
           </div>
         </Section>
-      )}
-
-      {integrations.length > 0 && (
+      ),
+    integrations: (cfg) =>
+      integrations.length > 0 && (
         <Section>
-          <SectionHead overline="Integrations" title="Connect the tools you already use." action={<ButtonLink to="/integrations" variant="secondary">Integration directory →</ButtonLink>} />
+          <Head cfg={cfg} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {integrations.slice(0, 8).map((it) => (
               <IntegrationCard key={it.slug} it={it} />
             ))}
           </div>
         </Section>
-      )}
-
-      {testimonials.length > 0 && (
+      ),
+    testimonials: (cfg) =>
+      testimonials.length > 0 && (
         <Section>
-          <SectionHead overline="Customer voices" title="Trusted by teams who use it every day." />
+          <Head cfg={cfg} />
           <TestimonialsGrid items={testimonials} />
         </Section>
-      )}
-
-      {caseStudies.length > 0 && (
+      ),
+    caseStudies: (cfg) =>
+      caseStudies.length > 0 && (
         <Section>
-          <SectionHead overline="Case studies" title="Verified customer stories." action={<ButtonLink to="/case-studies" variant="secondary">All case studies →</ButtonLink>} />
+          <Head cfg={cfg} />
           <div className="grid gap-4 md:grid-cols-3">
             {caseStudies.slice(0, 3).map((c) => (
               <CaseStudyCard key={c.slug} cs={c} />
             ))}
           </div>
         </Section>
-      )}
-
-      {advantages.length > 0 && (
+      ),
+    advantages: (cfg) =>
+      advantages.length > 0 && (
         <Section>
-          <SectionHead overline={`Why ${siteName}`} title="Built to be trusted, easy to adopt." />
+          <Head cfg={cfg} />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {advantages.map((a, i) => (
               <Reveal key={i} delay={i * 0.04} className="card p-6">
@@ -312,26 +316,36 @@ export default function Home() {
             ))}
           </div>
         </Section>
-      )}
-
-      {resources.length > 0 && (
+      ),
+    resources: (cfg) =>
+      resources.length > 0 && (
         <Section>
-          <SectionHead overline="Resources" title="Learn, explore and grow." action={<ButtonLink to="/resources" variant="secondary">All resources →</ButtonLink>} />
+          <Head cfg={cfg} />
           <div className="grid gap-4 md:grid-cols-3">
             {resources.slice(0, 3).map((r) => (
               <ResourceCard key={r.slug} post={r} />
             ))}
           </div>
         </Section>
-      )}
-
+      ),
+    finalCta: (cfg) => (
       <CtaBand
         heading={home.finalCtaTitle || 'Find the right product for your business.'}
         body={home.finalCtaBody}
-        primary={{ label: 'Explore products', url: '/products' }}
-        secondary={{ label: 'Talk to sales', url: '/contact?type=sales' }}
+        primary={{ label: cfg.ctaLabel || 'Explore products', url: cfg.ctaUrl || '/products' }}
+        secondary={{ label: t('talkToSales'), url: '/contact?type=sales' }}
       />
+    ),
+  };
+
+  return (
+    <div className="wrap">
+      {seo}
+      {homeSections
+        .filter((s) => s.enabled !== false && renderers[s.key])
+        .map((s) => (
+          <Fragment key={s.key}>{renderers[s.key](s) || null}</Fragment>
+        ))}
     </div>
   );
 }
-

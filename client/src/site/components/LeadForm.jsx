@@ -18,11 +18,23 @@ function validate(v) {
   return e;
 }
 
+/** Consent wording with its "privacy policy/notice" phrase linked to /privacy (or a trailing link when absent). */
+function ConsentText({ text }) {
+  const parts = text.split(/(privacy (?:policy|notice))/i);
+  const link = (label, key) => (
+    <Link key={key} to="/privacy" className="text-moss underline">
+      {label}
+    </Link>
+  );
+  if (parts.length === 1) return <>{text} {link('Privacy notice', 'p')}</>;
+  return parts.map((part, i) => (i % 2 ? link(part, i) : part));
+}
+
 /**
  * Reusable enquiry form. Product can be preselected by id (productId) or by slug (productSlug).
  */
 export default function LeadForm({ defaultType = 'general', productId, productSlug, lockType, compact, submitLabel, className, onSuccess }) {
-  const { megaProducts, settings } = useSite();
+  const { megaProducts, settings, t } = useSite();
   const { pathname, search } = useLocation();
   const uid = useId();
   const [values, setValues] = useState({
@@ -114,9 +126,10 @@ export default function LeadForm({ defaultType = 'general', productId, productSl
         <span className="grid h-12 w-12 place-items-center rounded-full bg-lime text-xl text-on-lime" aria-hidden="true">
           ✓
         </span>
-        <h3 className="text-xl font-semibold">Thank you — we received your enquiry.</h3>
-        <p className="text-muted">
-          Our team will reply to <strong className="text-ink">{values.email}</strong>
+        <h3 className="text-xl font-semibold">{t('formSuccessTitle')}</h3>
+        <p className="text-muted">{t('formSuccessBody')}</p>
+        <p className="text-[14px] text-muted">
+          We will reply to <strong className="text-ink">{values.email}</strong>
           {settings.contact?.email ? ` from ${settings.contact.salesEmail || settings.contact.email}` : ''}. You do not need to submit again.
         </p>
         <Button
@@ -137,25 +150,25 @@ export default function LeadForm({ defaultType = 'general', productId, productSl
   return (
     <form noValidate onSubmit={onSubmit} className={cx('card p-6 md:p-7', className)} aria-describedby={`${uid}-status`}>
       <div className={grid}>
-        <Field label="Full name *" error={errors.name}>
+        <Field label={`${t('formName')} *`} error={errors.name}>
           <input className="input" autoComplete="name" value={values.name} onChange={set('name')} aria-invalid={!!errors.name} required />
         </Field>
-        <Field label="Work email *" error={errors.email}>
+        <Field label={`${t('formEmail')} *`} error={errors.email}>
           <input className="input" type="email" autoComplete="email" value={values.email} onChange={set('email')} aria-invalid={!!errors.email} required />
         </Field>
-        <Field label="Phone" error={errors.phone}>
+        <Field label={t('formPhone')} error={errors.phone}>
           <input className="input" type="tel" autoComplete="tel" value={values.phone} onChange={set('phone')} aria-invalid={!!errors.phone} />
         </Field>
-        <Field label="Company" error={errors.company}>
+        <Field label={t('formCompany')} error={errors.company}>
           <input className="input" autoComplete="organization" value={values.company} onChange={set('company')} />
         </Field>
         {!compact && (
-          <Field label="Designation" error={errors.designation}>
+          <Field label={t('formDesignation')} error={errors.designation}>
             <input className="input" autoComplete="organization-title" value={values.designation} onChange={set('designation')} />
           </Field>
         )}
         {!lockType && (
-          <Field label="Enquiry type" error={errors.enquiryType}>
+          <Field label={t('formEnquiryType')} error={errors.enquiryType}>
             <select className="input" value={values.enquiryType} onChange={set('enquiryType')}>
               {Object.entries(ENQUIRY_TYPES).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -166,7 +179,7 @@ export default function LeadForm({ defaultType = 'general', productId, productSl
           </Field>
         )}
         {!productId && (
-          <Field label="Product of interest" error={errors.product}>
+          <Field label={t('formProduct')} error={errors.product}>
             <select className="input" value={values.product} onChange={set('product')}>
               <option value="">Not sure yet / general</option>
               {megaProducts.map((p) => (
@@ -177,7 +190,7 @@ export default function LeadForm({ defaultType = 'general', productId, productSl
             </select>
           </Field>
         )}
-        <Field label="Message" error={errors.message} className="sm:col-span-2">
+        <Field label={t('formMessage')} error={errors.message} className="sm:col-span-2">
           <textarea className="input min-h-[110px]" rows={compact ? 3 : 5} value={values.message} onChange={set('message')} maxLength={5000} />
         </Field>
       </div>
@@ -191,11 +204,17 @@ export default function LeadForm({ defaultType = 'general', productId, productSl
       <label className="mt-4 flex items-start gap-2.5 text-[13px]">
         <input type="checkbox" className="mt-1 h-4 w-4 accent-[#78952a]" checked={values.consent} onChange={set('consent')} aria-invalid={!!errors.consent} />
         <span className="text-muted">
-          {settings.privacyNotice || 'I agree that my details will be used to respond to this enquiry, as described in the'}{' '}
-          <Link to="/privacy" className="text-moss underline">
-            privacy notice
-          </Link>
-          .
+          {settings.privacyNotice ? (
+            <>
+              {settings.privacyNotice}{' '}
+              <Link to="/privacy" className="text-moss underline">
+                privacy notice
+              </Link>
+              .
+            </>
+          ) : (
+            <ConsentText text={t('formConsent')} />
+          )}
         </span>
       </label>
       {errors.consent && (
@@ -206,7 +225,7 @@ export default function LeadForm({ defaultType = 'general', productId, productSl
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <Button type="submit" variant="dark" loading={status.state === 'loading'}>
-          {submitLabel || (values.enquiryType === 'demo' ? 'Request demo' : 'Send enquiry')}
+          {submitLabel || (values.enquiryType === 'demo' ? t('requestDemo') : t('formSubmit'))}
         </Button>
         <span id={`${uid}-status`} role="status" className={cx('text-[13px]', status.state === 'error' ? 'text-[#b42318]' : 'text-muted')}>
           {status.message}

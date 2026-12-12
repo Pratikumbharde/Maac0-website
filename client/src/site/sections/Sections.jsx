@@ -1,10 +1,11 @@
 import { Link } from 'react-router';
-import { ButtonLink, Img, MaturityBadge, cx } from '@/components/ui';
+import { ButtonLink, Img, cx } from '@/components/ui';
+import { useSite } from '../context';
 import Markdown, { Paragraphs } from '../components/Markdown';
 import Gallery from '../components/Gallery';
 import VideoPlayer from '../components/VideoPlayer';
 import Faq from '../components/Faq';
-import { IpadFrame, Reveal, Section, SectionHead, LogoTile, Arrow } from '../components/common';
+import { IpadFrame, Reveal, Section, SectionHead, LogoTile, Arrow, Maturity } from '../components/common';
 
 const H = ({ d, overline }) => <SectionHead overline={overline || d.eyebrow} title={d.heading} intro={d.intro} />;
 
@@ -15,7 +16,7 @@ export function HeroSection({ data: d, product }) {
         {d.eyebrow && <span className="overline">{d.eyebrow}</span>}
         {product?.maturity && (
           <div className="mt-3">
-            <MaturityBadge maturity={product.maturity} />
+            <Maturity maturity={product.maturity} />
           </div>
         )}
         <h1 className="my-4 text-[clamp(38px,4.6vw,68px)] font-[550] leading-[1.03] tracking-[-0.055em]">{d.heading || product?.name}</h1>
@@ -270,6 +271,7 @@ function IntegrationsSection({ data: d, product }) {
 }
 
 export function PlanCard({ plan }) {
+  const { t } = useSite();
   return (
     <div className={cx('card flex h-full flex-col p-6', plan.highlighted && 'border-2 !border-lime-strong')}>
       {plan.highlighted && <span className="mb-2 self-start rounded-full bg-lime px-2.5 py-0.5 text-[11px] font-semibold text-on-lime">Recommended</span>}
@@ -293,7 +295,7 @@ export function PlanCard({ plan }) {
       )}
       <div className="mt-auto pt-2">
         <ButtonLink to={plan.cta?.url || '/contact?type=sales'} variant={plan.highlighted ? 'primary' : 'secondary'}>
-          {plan.cta?.label || 'Talk to sales'}
+          {plan.cta?.label || t('talkToSales')}
         </ButtonLink>
       </div>
     </div>

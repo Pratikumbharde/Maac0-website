@@ -13,7 +13,8 @@ const PUBLIC_MATURITY = ['live', 'beta', 'coming_soon'];
 const LIMIT = 12;
 
 export default function Products() {
-  const { categories: bootCats, solutions: bootSols } = useSite();
+  const { categories: bootCats, solutions: bootSols, pageHeaders, t } = useSite();
+  const head = pageHeaders.products;
   const [params, setParams] = useSearchParams();
   const get = (k) => params.get(k) || '';
   const [q, setQ] = useState(get('q'));
@@ -60,9 +61,14 @@ export default function Products() {
 
   return (
     <div className="wrap">
-      <PageSeo title="All products" description="Browse every product in the ecosystem by category, industry and availability." />
-      <PageHead overline="Product directory" title="Discover the ecosystem.">
-        {data ? `${data.total} product${data.total === 1 ? '' : 's'} across ${facetCats.length} categor${facetCats.length === 1 ? 'y' : 'ies'}.` : 'Search, filter and explore every product.'}
+      <PageSeo title={head.overline || head.title} description="Browse every product in the ecosystem by category, industry and availability." />
+      <PageHead overline={head.overline} title={head.title}>
+        {head.intro}
+        {data && (
+          <span className="mt-1 block text-[15px]">
+            {`${data.total} product${data.total === 1 ? '' : 's'} across ${facetCats.length} categor${facetCats.length === 1 ? 'y' : 'ies'}.`}
+          </span>
+        )}
       </PageHead>
 
       <div role="search" className="card mb-6 grid gap-3 p-4 md:grid-cols-[1.5fr_1fr_1fr_1fr_1fr] md:items-end">
@@ -129,7 +135,7 @@ export default function Products() {
             </Button>
           )}
           <span className="ml-auto text-[13px] text-muted" aria-live="polite">
-            {loading ? 'Loading…' : data ? `${data.total} result${data.total === 1 ? '' : 's'}` : ''}
+            {loading ? t('loading') : data ? `${data.total} result${data.total === 1 ? '' : 's'}` : ''}
           </span>
         </div>
       </div>

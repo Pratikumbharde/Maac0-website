@@ -118,6 +118,9 @@ const settingsSchema = new Schema(
     social: [linkSchema],
     announcement: { enabled: Boolean, text: String, url: String },
     home: { type: Schema.Types.Mixed, default: {} },
+    pageHeaders: { type: Schema.Types.Mixed, default: {} },
+    labels: { type: Schema.Types.Mixed, default: {} },
+    theme: { type: Schema.Types.Mixed, default: {} },
     seo: {
       defaultTitle: String,
       titleTemplate: String,

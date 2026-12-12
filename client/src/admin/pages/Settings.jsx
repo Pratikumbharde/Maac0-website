@@ -8,6 +8,7 @@ import { FormFields } from '../fields';
 import { PageHeader, Tabs } from '../ui';
 import { AdminError, Guard, useAuthAware } from '../guards';
 import { useAuth, useToast } from '../providers';
+import { HomeSectionsEditor, LabelsEditor, PageHeadersEditor, ThemeEditor } from '../SiteSettingsEditors';
 import { useUnsavedWarning } from '../ResourceManager';
 
 const TABS = [
@@ -84,8 +85,20 @@ const TABS = [
       { type: 'heading', label: 'Final call to action' },
       { name: 'home.finalCtaTitle', label: 'Title', type: 'text', full: true },
       { name: 'home.finalCtaBody', label: 'Body', type: 'textarea', rows: 2 },
+      { type: 'heading', label: 'Homepage sections', hint: 'Order, visibility and headings of every homepage section.' },
     ],
+    editor: 'homeSections',
   },
+  {
+    key: 'pageHeaders',
+    label: 'Page headings',
+    intro: 'The overline, title and intro shown at the top of each listing page.',
+    fields: [],
+    roots: ['pageHeaders'],
+    editor: 'pageHeaders',
+  },
+  { key: 'labels', label: 'Labels & text', fields: [], roots: ['labels'], editor: 'labels' },
+  { key: 'theme', label: 'Theme', fields: [], roots: ['theme'], editor: 'theme' },
   {
     key: 'seo',
     label: 'SEO defaults',
@@ -106,13 +119,28 @@ const TABS = [
   },
 ];
 
-const KEYS = ['siteName', 'tagline', 'companyName', 'logo', 'favicon', 'contact', 'social', 'announcement', 'home', 'seo', 'leadNotifyEmails', 'privacyNotice'];
-const pickSettings = (d = {}) => Object.fromEntries(KEYS.map((k) => [k, d[k] ?? (['social', 'leadNotifyEmails'].includes(k) ? [] : ['contact', 'announcement', 'home', 'seo'].includes(k) ? {} : '')]));
+const KEYS = ['siteName', 'tagline', 'companyName', 'logo', 'favicon', 'contact', 'social', 'announcement', 'home', 'seo', 'leadNotifyEmails', 'privacyNotice', 'pageHeaders', 'labels', 'theme'];
+const OBJECT_KEYS = ['contact', 'announcement', 'home', 'seo', 'pageHeaders', 'labels', 'theme'];
+const pickSettings = (d = {}) => Object.fromEntries(KEYS.map((k) => [k, d[k] ?? (['social', 'leadNotifyEmails'].includes(k) ? [] : OBJECT_KEYS.includes(k) ? {} : '')]));
+const tabRoots = (t) => t.roots || t.fields.map((f) => f.name?.split('.')[0]).filter(Boolean);
+const omitLabel = ({ label: _label, ...rest }) => rest;
 
 /** Remove empty-string emails that would fail server email validation. */
 function toPayload(form) {
   const p = { ...form, announcement: { enabled: !!form.announcement?.enabled, text: form.announcement?.text || '', url: form.announcement?.url || '' } };
   p.leadNotifyEmails = (form.leadNotifyEmails || []).filter(Boolean);
+  // `label` on sections / page headers is a display name from the defaults, not stored data.
+  const home = form.home || {};
+  p.home = { ...home };
+  if (Array.isArray(home.sections)) p.home.sections = home.sections.filter((s) => s?.key).map((s) => ({ ...omitLabel(s), enabled: s.enabled !== false }));
+  p.pageHeaders = Object.fromEntries(Object.entries(form.pageHeaders || {}).map(([k, v]) => [k, omitLabel(v || {})]));
+  // Empty labels are dropped so the site falls back to the default wording.
+  p.labels = Object.fromEntries(Object.entries(form.labels || {}).filter(([, v]) => v != null && String(v).trim() !== '').map(([k, v]) => [k, String(v)]));
+  const theme = { ...(form.theme || {}) };
+  if (theme.radius === '' || theme.radius == null || !Number.isFinite(Number(theme.radius))) delete theme.radius;
+  else theme.radius = Number(theme.radius);
+  for (const [k, v] of Object.entries(theme)) if (v === '' || v == null) delete theme[k];
+  p.theme = theme;
   return p;
 }
 
@@ -132,6 +160,7 @@ function SettingsEditor() {
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((t) => t.key === params.get('tab')) || TABS[0];
   const { data, error, reload } = useApi('/admin/settings');
+  const { data: defaults } = useApi('/admin/settings/defaults');
   const [form, setForm] = useState(null);
   const [saved, setSaved] = useState(null);
   const [errors, setErrors] = useState({});
@@ -160,7 +189,7 @@ function SettingsEditor() {
       setErrors(err.fieldErrors || {});
       toast.error(err.message);
       const first = err.errors?.[0]?.path?.split('.')[0];
-      const t = first && TABS.find((tb) => tb.fields.some((f) => f.name?.split('.')[0] === first));
+      const t = first && TABS.find((tb) => tabRoots(tb).includes(first));
       if (t) setParams({ tab: t.key });
     } finally {
       setSaving(false);
@@ -172,7 +201,7 @@ function SettingsEditor() {
       <Seo title="Settings" noindex />
       <PageHeader
         title="Site settings"
-        description="Branding, contact details, homepage content and defaults."
+        description="Branding, contact details, homepage content, page headings, interface text and theme."
         actions={
           canWrite && (
             <Button loading={saving} disabled={!dirty} onClick={save}>
@@ -200,7 +229,23 @@ function SettingsEditor() {
           <form onSubmit={save}>
             <div className="card p-5 sm:p-6">
               {tab.intro && <p className="mb-4 text-sm text-muted">{tab.intro}</p>}
-              <FormFields fields={tab.fields} value={form} onChange={setForm} errors={errors} disabled={!canWrite} />
+              {tab.fields.length > 0 && <FormFields fields={tab.fields} value={form} onChange={setForm} errors={errors} disabled={!canWrite} />}
+              {tab.editor === 'homeSections' && (
+                <div className="mt-4">
+                  <HomeSectionsEditor
+                    value={form.home?.sections}
+                    onChange={(sections) => setForm((f) => ({ ...f, home: { ...f.home, sections } }))}
+                    defaults={defaults?.homeSections}
+                    errors={errors}
+                    disabled={!canWrite}
+                  />
+                </div>
+              )}
+              {tab.editor === 'pageHeaders' && (
+                <PageHeadersEditor value={form.pageHeaders} onChange={(pageHeaders) => setForm((f) => ({ ...f, pageHeaders }))} defaults={defaults?.pageHeaders} errors={errors} disabled={!canWrite} />
+              )}
+              {tab.editor === 'labels' && <LabelsEditor value={form.labels} onChange={(labels) => setForm((f) => ({ ...f, labels }))} defaults={defaults?.labels} errors={errors} disabled={!canWrite} />}
+              {tab.editor === 'theme' && <ThemeEditor value={form.theme} onChange={(theme) => setForm((f) => ({ ...f, theme }))} defaults={defaults?.theme} errors={errors} disabled={!canWrite} />}
             </div>
             {canWrite && (
               <div className="mt-4 flex items-center justify-end gap-3">

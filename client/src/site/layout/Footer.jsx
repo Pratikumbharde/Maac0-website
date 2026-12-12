@@ -3,7 +3,7 @@ import { SmartLink } from '@/components/ui';
 import { useSite } from '../context';
 
 export default function Footer() {
-  const { footer, settings, siteName, categories } = useSite();
+  const { footer, settings, siteName, categories, t } = useSite();
   const c = settings.contact || {};
   // When footer navigation is not configured yet, fall back to category links + structural routes.
   const groups = footer.length
@@ -68,9 +68,7 @@ export default function Footer() {
       </div>
       <div className="bg-teal">
         <div className="wrap flex flex-wrap items-center justify-between gap-4 py-5 text-[13px] text-[#e1efed]">
-          <span>
-            © {new Date().getFullYear()} {settings.companyName || siteName}. All rights reserved.
-          </span>
+          <span>{t('footerCopyright')}</span>
           {settings.social?.length > 0 && (
             <ul className="flex flex-wrap gap-4" aria-label="Social links">
               {settings.social.map((s) => (

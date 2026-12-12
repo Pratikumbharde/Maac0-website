@@ -1,18 +1,21 @@
 import { Link } from 'react-router';
 import { useApi } from '@/lib/hooks';
 import { ButtonLink, ErrorState } from '@/components/ui';
+import { useSite } from '../context';
 import PageSeo from '../components/PageSeo';
 import { CardGridSkeleton, LogoTile, PageHead, Section } from '../components/common';
 import { CtaBand, PlanCard } from '../sections/Sections';
 
 export default function Pricing() {
+  const { pageHeaders, t } = useSite();
+  const head = pageHeaders.pricing;
   const { data, error, loading, reload } = useApi('/public/pricing');
   const groups = (data?.groups || []).filter((g) => g.plans?.length);
   return (
     <div className="wrap">
-      <PageSeo title="Pricing" description="Plans and pricing for each product." />
-      <PageHead overline="Pricing" title="Choose the right plan for your business.">
-        Pricing is set per product. Where a price isn’t listed, our team will prepare a quote for your requirements.
+      <PageSeo title={head.overline || head.title} description="Plans and pricing for each product." />
+      <PageHead overline={head.overline} title={head.title}>
+        {head.intro}
       </PageHead>
       {groups.length > 1 && (
         <nav aria-label="Jump to product" className="mb-4 flex flex-wrap gap-2">
@@ -55,7 +58,7 @@ export default function Pricing() {
           </Section>
         ))
       )}
-      <CtaBand heading="Need a bundle or enterprise agreement?" body="Combine products and get one consolidated proposal." primary={{ label: 'Talk to sales', url: '/contact?type=sales' }} />
+      <CtaBand heading="Need a bundle or enterprise agreement?" body="Combine products and get one consolidated proposal." primary={{ label: t('talkToSales'), url: '/contact?type=sales' }} />
     </div>
   );
 }
