@@ -79,7 +79,7 @@ const TABS = [
     label: 'Google & sharing',
     fields: [
       { name: 'seo.defaultTitle', label: 'Title shown in Google', type: 'text', recommended: 60, max: 120, hint: 'Used for any page that has no title of its own.' },
-      { name: 'seo.titleTemplate', label: 'Page title pattern', type: 'text', placeholder: '%s | MAA0', hint: 'Type %s where each page’s own title should go. Example: “%s | MAA0” shows as “Pricing | MAA0”.' },
+      { name: 'seo.titleTemplate', label: 'Page title pattern', type: 'text', placeholder: '%s | MAAC0', hint: 'Type %s where each page’s own title should go. Example: “%s | MAAC0” shows as “Pricing | MAAC0”.' },
       { name: 'seo.defaultDescription', label: 'Description shown in Google', hint: 'One or two sentences about your business, used when a page has no description of its own.', type: 'textarea', rows: 3, recommended: 160, max: 320 },
       { name: 'seo.ogImage', label: 'Picture shown when shared on WhatsApp, Facebook…', hint: 'Used when a page has no picture of its own.', type: 'image' },
     ],

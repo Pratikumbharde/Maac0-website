@@ -52,7 +52,7 @@ async function run() {
       mimeType: 'image/webp',
       width: meta.width,
       height: meta.height,
-      alt: 'MAA0 CRM dashboard with KPI cards, sales activity chart, task health and recent leads (demo data)',
+      alt: 'MAAC0 CRM dashboard with KPI cards, sales activity chart, task health and recent leads (demo data)',
       folder: 'products',
     }));
   const shot = dashboard.url;
@@ -201,9 +201,9 @@ async function run() {
   // ---------- products ----------
   const prodData = [
     {
-      name: 'MAA0 CRM', slug: 'maa0-crm', cat: 'sales-crm', maturity: 'beta', featured: true, coverImage: shot,
+      name: 'MAAC0 CRM', slug: 'maa0-crm', cat: 'sales-crm', maturity: 'beta', featured: true, coverImage: shot,
       tagline: 'Manage leads, pipelines and customer activity in one connected workspace.',
-      description: 'MAA0 CRM brings leads, contacts, companies, deals and tasks together so sales teams can see what needs attention today.\n\nIt is the flagship of the MAA0 ecosystem and is designed to connect with telecalling, ERP and planning products.',
+      description: 'MAAC0 CRM brings leads, contacts, companies, deals and tasks together so sales teams can see what needs attention today.\n\nIt is the flagship of the MAAC0 ecosystem and is designed to connect with telecalling, ERP and planning products.',
       tags: ['crm', 'sales', 'pipeline', 'leads'], industries: ['healthcare', 'manufacturing', 'retail', 'education', 'technology'],
       integrations: ['email-smtp', 'google-workspace', 'microsoft-365', 'rest-api'],
     },
@@ -266,7 +266,7 @@ async function run() {
 
   // ---------- demo (guided walkthrough with sample data) ----------
   const crmDemo = await M.Demo.create({
-    title: 'MAA0 CRM guided tour', slug: 'maa0-crm-guided-tour', product: prods['maa0-crm']._id, type: 'walkthrough',
+    title: 'MAAC0 CRM guided tour', slug: 'maa0-crm-guided-tour', product: prods['maa0-crm']._id, type: 'walkthrough',
     summary: 'A five-step walkthrough of the CRM dashboard using sample data from a fictional company.', duration: '3 min',
     featured: true, status: 'published', poster: shot,
     steps: [
@@ -282,7 +282,7 @@ async function run() {
   const sec = (owner, type, data, extra = {}) => ({ ownerType: 'Product', owner, type, data, ...extra });
   const crm = prods['maa0-crm']._id;
   const crmSections = [
-    sec(crm, 'hero', { eyebrow: 'MAA0 CRM · Beta', heading: 'Make every customer connection count.', subheading: 'Leads, contacts, deals and tasks in one workspace — so your team always knows what to do next.', image: shot, imageAlt: dashboard.alt, primaryCta: { label: 'Take the guided tour', url: '/demo/maa0-crm-guided-tour' }, secondaryCta: { label: 'Request a demo', url: '/contact?type=demo&product=maa0-crm' } }),
+    sec(crm, 'hero', { eyebrow: 'MAAC0 CRM · Beta', heading: 'Make every customer connection count.', subheading: 'Leads, contacts, deals and tasks in one workspace — so your team always knows what to do next.', image: shot, imageAlt: dashboard.alt, primaryCta: { label: 'Take the guided tour', url: '/demo/maa0-crm-guided-tour' }, secondaryCta: { label: 'Request a demo', url: '/contact?type=demo&product=maa0-crm' } }),
     sec(crm, 'featuresGrid', { heading: 'Key capabilities', intro: 'Everything a sales team needs to move from first enquiry to closed deal.', items: [
       { icon: '◎', title: 'Lead management', description: 'Capture leads from forms and imports, assign owners and track qualification.' },
       { icon: '◇', title: 'Deals & pipelines', description: 'Visual pipelines with stages that match your sales process.' },
@@ -313,11 +313,11 @@ async function run() {
     ] }),
     sec(crm, 'pricing', { heading: 'Pricing', intro: 'Pricing for the beta is shared on request.' }),
     sec(crm, 'faq', { heading: 'Frequently asked questions', items: [
-      { question: 'Is MAA0 CRM available now?', answer: 'MAA0 CRM is in beta with selected users. Request a demo to discuss access.' },
+      { question: 'Is MAAC0 CRM available now?', answer: 'MAAC0 CRM is in beta with selected users. Request a demo to discuss access.' },
       { question: 'Can I import my existing leads?', answer: 'Yes — leads can be imported from spreadsheets. Our team can help with the first import.' },
       { question: 'Does the demo use real customer data?', answer: 'No. The guided tour and screenshots use a fictional demo organisation and sample data only.' },
     ] }),
-    sec(crm, 'cta', { heading: 'See MAA0 CRM with your own workflow', body: 'Book a session and we will walk through the product around your sales process.', primaryCta: { label: 'Request a demo', url: '/contact?type=demo&product=maa0-crm' }, secondaryCta: { label: 'Talk to sales', url: '/contact?type=sales&product=maa0-crm' } }),
+    sec(crm, 'cta', { heading: 'See MAAC0 CRM with your own workflow', body: 'Book a session and we will walk through the product around your sales process.', primaryCta: { label: 'Request a demo', url: '/contact?type=demo&product=maa0-crm' }, secondaryCta: { label: 'Talk to sales', url: '/contact?type=sales&product=maa0-crm' } }),
   ];
   const others = prodData.filter((p) => p.slug !== 'maa0-crm').flatMap((p) => {
     const id = prods[p.slug]._id;
@@ -341,24 +341,24 @@ async function run() {
   // ---------- resources ----------
   await M.BlogPost.create([
     {
-      title: 'Introducing the MAA0 product ecosystem', slug: 'introducing-maa0-ecosystem', type: 'announcement', status: 'published', author: 'MAA0 Team',
-      excerpt: 'One home for every MAA0 product — explore what is in beta, what is coming soon and how the products connect.',
-      body: '## One place to discover every product\n\nThis website is the central place to explore MAA0 products, watch demos and talk to our team.\n\n## Honest status labels\n\nEvery product shows its current status:\n\n- **Live** — available to customers\n- **Beta** — available to selected users\n- **Coming soon** — in development\n\n## What is next\n\nWe will publish guides, product updates and verified customer stories here as products launch. [Explore all products](/products).',
+      title: 'Introducing the MAAC0 product ecosystem', slug: 'introducing-maa0-ecosystem', type: 'announcement', status: 'published', author: 'MAAC0 Team',
+      excerpt: 'One home for every MAAC0 product — explore what is in beta, what is coming soon and how the products connect.',
+      body: '## One place to discover every product\n\nThis website is the central place to explore MAAC0 products, watch demos and talk to our team.\n\n## Honest status labels\n\nEvery product shows its current status:\n\n- **Live** — available to customers\n- **Beta** — available to selected users\n- **Coming soon** — in development\n\n## What is next\n\nWe will publish guides, product updates and verified customer stories here as products launch. [Explore all products](/products).',
       tags: ['announcement'], products: [prods['maa0-crm']._id],
     },
     {
-      title: 'How to choose the right product for your team', slug: 'choosing-the-right-product', type: 'guide', status: 'published', author: 'MAA0 Team',
-      excerpt: 'A short guide to matching your business problem with the right MAA0 product.',
-      body: '## Start with the problem\n\nWrite down the job your team struggles with today — missed follow-ups, unclear stock levels, slow verification.\n\n## Match it to a category\n\n- Customer follow-ups → **MAA0 CRM** and **Televalley**\n- Stock and orders → **ERP Platform**\n- SIM inventory → **SIMTrackr**\n- Goals and initiatives → **Visionboard**\n\n## See it working\n\nUse the [demo centre](/demos) or [request a demo](/contact?type=demo).',
+      title: 'How to choose the right product for your team', slug: 'choosing-the-right-product', type: 'guide', status: 'published', author: 'MAAC0 Team',
+      excerpt: 'A short guide to matching your business problem with the right MAAC0 product.',
+      body: '## Start with the problem\n\nWrite down the job your team struggles with today — missed follow-ups, unclear stock levels, slow verification.\n\n## Match it to a category\n\n- Customer follow-ups → **MAAC0 CRM** and **Televalley**\n- Stock and orders → **ERP Platform**\n- SIM inventory → **SIMTrackr**\n- Goals and initiatives → **Visionboard**\n\n## See it working\n\nUse the [demo centre](/demos) or [request a demo](/contact?type=demo).',
       tags: ['guide'],
     },
   ]);
 
   // ---------- CMS pages ----------
   await M.Page.create([
-    { title: 'About MAA0', slug: 'about', status: 'published', summary: 'MAA0 is a software ecosystem developed by MAAC AI PRIVATE LIMITED.', body: '## Who we are\n\nMAA0 is a family of business software products developed by MAAC AI PRIVATE LIMITED. Each product solves a specific business problem and is designed to connect with the others.\n\n## How we work\n\n- We label every product honestly: Live, Beta or Coming soon.\n- Demos use fictional sample data only.\n- We publish customer stories only after they are verified.\n\n[Contact us](/contact) to talk to the team.' },
+    { title: 'About MAAC0', slug: 'about', status: 'published', summary: 'MAAC0 is a software ecosystem developed by MAAC AI PRIVATE LIMITED.', body: '## Who we are\n\nMAAC0 is a family of business software products developed by MAAC AI PRIVATE LIMITED. Each product solves a specific business problem and is designed to connect with the others.\n\n## How we work\n\n- We label every product honestly: Live, Beta or Coming soon.\n- Demos use fictional sample data only.\n- We publish customer stories only after they are verified.\n\n[Contact us](/contact) to talk to the team.' },
     { title: 'Privacy policy', slug: 'privacy', status: 'published', summary: 'How we handle information submitted through this website.', body: '> **Draft for legal review.** Replace this text with your approved privacy policy before launch.\n\n## Information we collect\n\nWhen you submit a form we collect the details you provide (such as name, work email, company and message) to respond to your enquiry.\n\n## How we use it\n\nWe use enquiry details only to respond and to follow up about the products you asked about.\n\n## Analytics\n\nWe count page views per page per day. We do not store IP addresses or use advertising cookies for this.\n\n## Contact\n\nTo access or delete your information, [contact us](/contact).' },
-    { title: 'Terms of use', slug: 'terms', status: 'published', summary: 'Terms for using this website.', body: '> **Draft for legal review.** Replace with approved terms before launch.\n\nThis website provides information about MAA0 products. Product availability, features and pricing may change.' },
+    { title: 'Terms of use', slug: 'terms', status: 'published', summary: 'Terms for using this website.', body: '> **Draft for legal review.** Replace with approved terms before launch.\n\nThis website provides information about MAAC0 products. Product availability, features and pricing may change.' },
   ]);
 
   // ---------- navigation ----------
@@ -379,7 +379,7 @@ async function run() {
     ],
     headerCta: { label: 'Book a demo', url: '/contact?type=demo' },
     footer: [
-      { title: 'Products', links: [{ label: 'All products', url: '/products' }, { label: 'MAA0 CRM', url: '/products/maa0-crm' }, { label: 'Televalley', url: '/products/televalley' }, { label: 'ERP Platform', url: '/products/erp-platform' }] },
+      { title: 'Products', links: [{ label: 'All products', url: '/products' }, { label: 'MAAC0 CRM', url: '/products/maa0-crm' }, { label: 'Televalley', url: '/products/televalley' }, { label: 'ERP Platform', url: '/products/erp-platform' }] },
       { title: 'Explore', links: [{ label: 'Solutions', url: '/solutions' }, { label: 'Demo centre', url: '/demos' }, { label: 'Integrations', url: '/integrations' }, { label: 'Pricing', url: '/pricing' }] },
       { title: 'Resources', links: [{ label: 'Blog', url: '/resources?type=blog' }, { label: 'Guides', url: '/resources?type=guide' }, { label: 'Case studies', url: '/case-studies' }] },
       { title: 'Company', links: [{ label: 'About', url: '/about' }, { label: 'Contact', url: '/contact' }, { label: 'Book a demo', url: '/contact?type=demo' }] },
@@ -390,16 +390,16 @@ async function run() {
   // ---------- settings ----------
   await M.SiteSettings.create({
     key: 'site',
-    siteName: 'MAA0',
+    siteName: 'MAAC0',
     tagline: 'One workspace. Infinite possibilities.',
     companyName: 'MAAC AI PRIVATE LIMITED',
     logo: '/logo.svg',
     favicon: '/favicon.png',
     contact: { email: '', salesEmail: '', supportEmail: '', phone: '', address: '' },
     social: [],
-    announcement: { enabled: true, text: 'Discover the MAA0 product ecosystem', url: '/products' },
+    announcement: { enabled: true, text: 'Discover the MAAC0 product ecosystem', url: '/products' },
     home: {
-      heroEyebrow: 'MAA0 · Unified business ecosystem',
+      heroEyebrow: 'MAAC0 · Unified business ecosystem',
       heroTitle: 'Everything your business needs.',
       heroHighlight: 'One intelligent ecosystem.',
       heroSubtitle: 'Discover connected products for sales, communication, operations and planning — and see exactly how each one works before you talk to us.',
@@ -408,7 +408,7 @@ async function run() {
       primaryCta: { label: 'Explore all products', url: '/products' },
       secondaryCta: { label: 'Book a demo', url: '/contact?type=demo' },
       ecosystemTitle: 'Products that work better together.',
-      ecosystemBody: 'Each MAA0 product solves one job well. Shared accounts, consistent design and planned integrations let them connect as your business grows.',
+      ecosystemBody: 'Each MAAC0 product solves one job well. Shared accounts, consistent design and planned integrations let them connect as your business grows.',
       advantages: [
         { title: 'Honest product status', description: 'Every product is labelled Live, Beta or Coming soon — no surprises.' },
         { title: 'See before you buy', description: 'Real screenshots and guided demos with sample data, not stock imagery.' },
@@ -419,9 +419,9 @@ async function run() {
       finalCtaBody: 'Tell us what you need and we will show you the products that fit.',
     },
     seo: {
-      defaultTitle: 'MAA0 — One workspace. Infinite possibilities.',
-      titleTemplate: '%s | MAA0',
-      defaultDescription: 'Discover the MAA0 software ecosystem: CRM, telecalling, ERP, planning and more — with real screenshots, guided demos and honest product status.',
+      defaultTitle: 'MAAC0 — One workspace. Infinite possibilities.',
+      titleTemplate: '%s | MAAC0',
+      defaultDescription: 'Discover the MAAC0 software ecosystem: CRM, telecalling, ERP, planning and more — with real screenshots, guided demos and honest product status.',
       ogImage: shot,
     },
     leadNotifyEmails: [],

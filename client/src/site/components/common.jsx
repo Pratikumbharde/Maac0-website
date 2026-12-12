@@ -89,7 +89,7 @@ export function LogoTile({ src, name = '', size = 45, className }) {
       className={cx('grid shrink-0 place-items-center rounded-full bg-mint-soft font-semibold text-on-mint', className)}
       style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
-      {name.replace(/^MAA0\s+/i, '').charAt(0).toUpperCase() || '◇'}
+      {name.replace(/^MAAC?0\s+/i, '').charAt(0).toUpperCase() || '◇'}
     </span>
   );
 }

@@ -7,7 +7,7 @@ address is fixed. Every page is edited in **Admin → Pages → Edit** (visual e
 
 | Address | Page | Type | Sections (top to bottom) |
 |---|---|---|---|
-| `/` | Home | built-in | Hero · Product marquee · Featured products · Categories · Ecosystem band · Product showcase · Industry solutions · Demos · Integrations · Testimonials* · Case studies* · Why MAA0 (benefits) · Latest resources · Call to action |
+| `/` | Home | built-in | Hero · Product marquee · Featured products · Categories · Ecosystem band · Product showcase · Industry solutions · Demos · Integrations · Testimonials* · Case studies* · Why MAAC0 (benefits) · Latest resources · Call to action |
 | `/products` | Products | built-in | Page header · **Product directory** (search, category/industry/status filters, sort, pagination) |
 | `/demos` | Demos | built-in | Page header · **Demo center** (filters) |
 | `/solutions` | Solutions | built-in | Page header · **Industry solutions list** |
@@ -16,7 +16,7 @@ address is fixed. Every page is edited in **Admin → Pages → Edit** (visual e
 | `/resources` | Resources | built-in | Page header · **Resource library** (type filter) |
 | `/case-studies` | Case studies | built-in | Page header · **Case study list*** |
 | `/contact` | Contact | built-in | Page header · **Contact form** (enquiry types; goes to Admin → Leads) |
-| `/about` | About MAA0 | custom | Text |
+| `/about` | About MAAC0 | custom | Text |
 | `/privacy` | Privacy policy | custom (draft legal text) | Text |
 | `/terms` | Terms of use | custom (draft legal text) | Text |
 

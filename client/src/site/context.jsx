@@ -105,7 +105,7 @@ export function SiteProvider({ children }) {
 
   const value = useMemo(() => {
     const navigation = data?.navigation || {};
-    const siteName = settings.siteName || 'MAA0';
+    const siteName = settings.siteName || 'MAAC0';
     const labels = mergeLabels(settings.labels);
     const baseVars = { year: new Date().getFullYear(), company: settings.companyName || siteName, siteName };
     /** Fill {year}/{company}/{siteName} placeholders in any CMS text. */

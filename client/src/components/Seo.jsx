@@ -2,7 +2,7 @@
  * Per-page metadata using React 19's native <title>/<meta>/<link> hoisting.
  * In production Express also injects the same tags into the HTML for crawlers (server/src/seo).
  */
-export default function Seo({ title, description, image, canonical, noindex, jsonLd, siteName = 'MAA0', type = 'website' }) {
+export default function Seo({ title, description, image, canonical, noindex, jsonLd, siteName = 'MAAC0', type = 'website' }) {
   const fullTitle = title ? `${title} | ${siteName}` : siteName;
   const url = canonical || (typeof window !== 'undefined' ? window.location.origin + window.location.pathname : undefined);
   const img = image && typeof window !== 'undefined' && image.startsWith('/') ? window.location.origin + image : image;

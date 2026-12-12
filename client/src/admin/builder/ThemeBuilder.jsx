@@ -53,7 +53,7 @@ const CONTRAST_PAIRS = [
 const D = DEFAULT_THEME;
 const preset = (name, light, dark) => ({ name, theme: normalizeTheme({ ...D, light: { ...D.light, ...light }, dark: { ...D.dark, ...dark } }), swatch: [light.lime || D.light.lime, light.footerBg || D.light.footerBg, dark.panel || D.dark.panel] });
 const PRESETS = [
-  preset('MAA0 Original', {}, {}),
+  preset('MAAC0 Original', {}, {}),
   preset(
     'Ocean blue',
     { lime: '#7dd3fc', limeStrong: '#38bdf8', onLime: '#0c2a3d', mint: '#bfdbfe', mintSoft: '#dbeafe', onMint: '#1e3a8a', moss: '#1d4ed8', link: '#1d4ed8', overline: '#46607a', forest: '#0c4a6e', teal: '#082f49', footerBg: '#0c4a6e', deep: '#0b1a2b', announceBg: '#7dd3fc', announceText: '#0c2a3d', badgeLiveBg: '#7dd3fc', badgeBetaBg: '#bfdbfe', badgeSoonBg: '#e8eef6', pageBg1: '#dbe7f2', pageBg2: '#f1f4f8', pageBg3: '#e3e9f1', glow1: '#bcd3f0', glow2: '#e0f2fe', sage: '#eaf1f8', focus: '#2563eb' },
@@ -329,7 +329,7 @@ function Builder({ canWrite, productId, canProducts }) {
     commit(JSON.parse(saved));
   };
   const resetAll = async () => {
-    if (!(await confirm({ title: 'Go back to the standard look?', message: 'All colours, fonts and shapes go back to the original MAA0 look. You can undo this, and nothing is saved until you click Save.', confirmLabel: 'Use the standard look' }))) return;
+    if (!(await confirm({ title: 'Go back to the standard look?', message: 'All colours, fonts and shapes go back to the original MAAC0 look. You can undo this, and nothing is saved until you click Save.', confirmLabel: 'Use the standard look' }))) return;
     commit(DEFAULT_THEME);
     toast.success('Standard look applied. Click Undo (↶) to go back.');
   };

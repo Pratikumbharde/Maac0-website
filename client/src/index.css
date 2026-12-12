@@ -3,7 +3,7 @@
 /* dark: utilities follow the theme toggle (.dark on <html>), not the OS setting */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ---------- Design tokens (palette from the MAA0 V3 design) ---------- */
+/* ---------- Design tokens (palette from the MAAC0 V3 design) ---------- */
 :root {
   --ink: #202522;
   --muted: #647069;

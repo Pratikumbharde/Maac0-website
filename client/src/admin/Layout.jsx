@@ -54,6 +54,51 @@ export const NAV = [
   },
 ];
 
+/* ---------- Sidebar order: each person can move groups and links up/down (saved in this browser) ---------- */
+const orderKey = (user) => `admin-menu-order:${user?._id || user?.id || user?.email || 'me'}`;
+function loadOrder(user) {
+  try {
+    const v = JSON.parse(localStorage.getItem(orderKey(user)) || 'null');
+    return v && typeof v === 'object' ? v : null;
+  } catch {
+    return null;
+  }
+}
+/** NAV in the saved order. Groups or links added in a later version are kept, in their original place. */
+function sortNav(order) {
+  const rank = (list, key) => {
+    const i = (list || []).indexOf(key);
+    return i === -1 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  const byOriginal = (arr, getKey, list) => arr.map((x, i) => ({ x, i, r: rank(list, getKey(x)) })).sort((a, b) => (a.r === b.r ? a.i - b.i : a.r - b.r)).map((o) => o.x);
+  return byOriginal(NAV, (g) => g.group, order?.groups).map((g) => ({ ...g, items: byOriginal(g.items, (i) => i.to, order?.items?.[g.group]) }));
+}
+/** Swap `key` with the next visible neighbour in `dir` (-1 up, +1 down). */
+function moveKey(all, visible, key, dir) {
+  const v = visible.indexOf(key);
+  const other = visible[v + dir];
+  if (v === -1 || other === undefined) return all;
+  const next = [...all];
+  const a = next.indexOf(key);
+  const b = next.indexOf(other);
+  [next[a], next[b]] = [next[b], next[a]];
+  return next;
+}
+
+function MoveArrows({ label, canUp, canDown, onMove, className }) {
+  const btn = 'grid h-5 w-5 place-items-center rounded-full text-[10px] leading-none text-muted hover:bg-white hover:text-ink disabled:opacity-25 disabled:hover:bg-transparent dark:hover:bg-surface';
+  return (
+    <span className={cx('flex shrink-0 items-center gap-0.5 transition-opacity', className)}>
+      <button type="button" className={btn} disabled={!canUp} onClick={() => onMove(-1)} aria-label={`Move ${label} up`} title="Move up">
+        ▲
+      </button>
+      <button type="button" className={btn} disabled={!canDown} onClick={() => onMove(1)} aria-label={`Move ${label} down`} title="Move down">
+        ▼
+      </button>
+    </span>
+  );
+}
+
 /** First route the user is allowed to see (used for /admin index). */
 export function firstAllowed(can) {
   if (can('dashboard:read')) return 'dashboard';
@@ -71,7 +116,7 @@ function toggleTheme() {
 }
 
 export function Logo({ className }) {
-  return <img src="/logo.svg" alt="MAA0" className={cx('h-auto w-[92px] dark:invert', className)} />;
+  return <img src="/logo.svg" alt="MAAC0" className={cx('h-auto w-[92px] dark:invert', className)} />;
 }
 
 export default function AdminLayout() {
@@ -95,6 +140,32 @@ export default function AdminLayout() {
     };
   }, [menu]);
 
+  // Sidebar order for this person (null = standard order).
+  const [order, setOrder] = useState(null);
+  useEffect(() => setOrder(user ? loadOrder(user) : null), [user]);
+  const saveOrder = (next) => {
+    setOrder(next);
+    try {
+      if (next) localStorage.setItem(orderKey(user), JSON.stringify(next));
+      else localStorage.removeItem(orderKey(user));
+    } catch {
+      /* storage unavailable: the order still applies until the page is reloaded */
+    }
+  };
+  const nav = sortNav(order);
+  const groupsShown = nav.filter((g) => g.items.some((i) => can(i.perm)));
+  const moveGroup = (group, dir) => {
+    const all = nav.map((g) => g.group);
+    saveOrder({ ...order, groups: moveKey(all, groupsShown.map((g) => g.group), group, dir) });
+  };
+  const moveItem = (group, visible, to, dir) => {
+    const all = nav.find((g) => g.group === group).items.map((i) => i.to);
+    saveOrder({ ...order, items: { ...order?.items, [group]: moveKey(all, visible, to, dir) } });
+  };
+  const resetOrder = () => saveOrder(null);
+  // Arrows show when pointing at a row or using the keyboard; always on touch screens.
+  const arrowsCls = (hover) => cx('opacity-0 focus-within:opacity-100 [@media(hover:none)]:opacity-100', hover);
+
   if (loading) return <LoadingBlock className="min-h-screen" label="Checking that you are signed in…" />;
   if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname + location.search }} />;
 
@@ -109,32 +180,43 @@ export default function AdminLayout() {
           ×
         </button>
       </div>
-      {NAV.map((g) => {
+      {nav.map((g) => {
         const items = g.items.filter((i) => can(i.perm));
         if (!items.length) return null;
+        const visibleGroups = groupsShown.map((x) => x.group);
+        const vg = visibleGroups.indexOf(g.group);
         return (
           <div key={g.group} className="mb-2">
-            <p className="overline px-3 pt-2 pb-1">{g.group}</p>
+            <div className="group/h flex items-center justify-between pr-1">
+              <p className="overline px-3 pt-2 pb-1">{g.group}</p>
+              <MoveArrows label={`the ${g.group} group`} canUp={vg > 0} canDown={vg < visibleGroups.length - 1} onMove={(d) => moveGroup(g.group, d)} className={arrowsCls('group-hover/h:opacity-100')} />
+            </div>
             <ul className="grid gap-0.5">
-              {items.map((i) => (
-                <li key={i.to}>
+              {items.map((i, ii) => (
+                <li key={i.to} className="group/i relative">
                   <NavLink
                     to={`/admin/${i.to}`}
                     className={({ isActive }) =>
-                      cx('flex items-center gap-3 rounded-full px-3 py-2 text-sm transition-colors', isActive ? 'bg-[#202522] text-white dark:bg-lime dark:text-on-lime' : 'hover:bg-sage')
+                      cx('flex items-center gap-3 rounded-full py-2 pr-14 pl-3 text-sm transition-colors', isActive ? 'bg-[#202522] text-white dark:bg-lime dark:text-on-lime' : 'hover:bg-sage')
                     }
                   >
                     <span aria-hidden="true" className="w-5 text-center opacity-80">
                       {i.icon}
                     </span>
-                    {i.label}
+                    <span className="min-w-0 flex-1 truncate">{i.label}</span>
                   </NavLink>
+                  <MoveArrows label={i.label} canUp={ii > 0} canDown={ii < items.length - 1} onMove={(d) => moveItem(g.group, items.map((x) => x.to), i.to, d)} className={cx('absolute top-1/2 right-2 -translate-y-1/2', arrowsCls('group-hover/i:opacity-100'))} />
                 </li>
               ))}
             </ul>
           </div>
         );
       })}
+      {order && (
+        <button type="button" onClick={resetOrder} className="mx-3 mt-1 self-start text-xs text-muted underline hover:text-ink">
+          Reset menu order
+        </button>
+      )}
     </nav>
   );
 

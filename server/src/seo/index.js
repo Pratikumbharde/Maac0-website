@@ -24,7 +24,7 @@ const ROUTES = [
 
 
 async function resolveMeta(urlPath, settings) {
-  const site = settings.siteName || 'MAA0';
+  const site = settings.siteName || 'MAAC0';
   const base = {
     title: settings.seo?.defaultTitle || `${site}${settings.tagline ? ` — ${settings.tagline}` : ''}`,
     description: settings.seo?.defaultDescription || '',

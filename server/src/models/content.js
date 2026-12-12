@@ -137,7 +137,7 @@ const navigationSchema = new Schema(
 const settingsSchema = new Schema(
   {
     key: { type: String, default: 'site', unique: true },
-    siteName: { type: String, default: 'MAA0' },
+    siteName: { type: String, default: 'MAAC0' },
     tagline: String,
     companyName: String,
     logo: String,

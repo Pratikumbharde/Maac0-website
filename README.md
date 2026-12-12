@@ -1,4 +1,4 @@
-# Maac0-website — MAA0 Software Ecosystem Platform (MERN)
+# Maac0-website — MAAC0 Software Ecosystem Platform (MERN)
 
 A multi-product software discovery website with a full CMS/admin panel.
 Visitors browse products, categories, industry solutions, demos, integrations, pricing and resources, and submit enquiries.
@@ -17,7 +17,7 @@ onewebsite/
 │   ├── public/              # logo.svg, favicon.png
 │   └── src/
 │       ├── main.jsx         # router: /admin/* → AdminApp, /* → SiteApp
-│       ├── index.css        # design tokens (MAA0 green/lime palette, light + dark)
+│       ├── index.css        # design tokens (MAAC0 green/lime palette, light + dark)
 │       ├── lib/             # api client, hooks, formatters
 │       ├── components/      # shared UI kit + <Seo>
 │       ├── site/            # public website (pages, layout, section renderers, lead form)
@@ -212,7 +212,7 @@ server {
 | Prompt item | Decision |
 |---|---|
 | Next.js / TypeScript | Kept the existing **MERN** setup (Vite + React, JavaScript). SEO comes from per-route meta injection in Express, React 19 native `<title>/<meta>`, JSON-LD, sitemap and robots |
-| Navy / electric-blue palette | Replaced with the **MAA0 V3 HTML palette** (ink, lime, mint, forest green) |
+| Navy / electric-blue palette | Replaced with the **MAAC0 V3 HTML palette** (ink, lime, mint, forest green) |
 | Separate `Features` collection and `/admin/features` | Dropped. Features are edited in the section builder's *Features grid*, so there is no duplicate data |
 | Cloudinary / S3 | Local `server/uploads` with sharp optimisation, behind a pluggable storage driver |
 | Testimonials / case studies / statistics on the homepage | Shown only when verified content exists |
