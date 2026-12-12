@@ -30,14 +30,14 @@ export default function Footer() {
       ];
 
   return (
-    <footer className="mt-16 bg-forest text-white">
+    <footer className="mt-16 bg-footer-bg text-footer-text">
       <div className="wrap grid gap-8 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_repeat(4,1fr)]">
         <div className="max-w-xs">
           <Link to="/" aria-label={`${siteName} home`}>
             <img src={settings.logo || '/logo.svg'} alt={siteName} className="h-auto w-[110px] brightness-0 invert" width="110" height="33" />
           </Link>
-          {settings.tagline && <p className="mt-3 text-[14px] text-[#e0efe9]">{settings.tagline}</p>}
-          <address className="mt-4 space-y-1 text-[13px] not-italic text-[#e0efe9]">
+          {settings.tagline && <p className="mt-3 text-[14px] text-footer-text/85">{settings.tagline}</p>}
+          <address className="mt-4 space-y-1 text-[13px] not-italic text-footer-text/85">
             {c.email && (
               <a href={`mailto:${c.email}`} className="block hover:underline">
                 {c.email}
@@ -53,11 +53,11 @@ export default function Footer() {
         </div>
         {groups.slice(0, 4).map((g) => (
           <nav key={g.title} aria-label={g.title}>
-            <h2 className="mb-3 text-[15px] font-semibold text-white">{g.title}</h2>
+            <h2 className="mb-3 text-[15px] font-semibold text-footer-text">{g.title}</h2>
             <ul className="space-y-2">
               {g.links.map((l) => (
                 <li key={l.label + l.url}>
-                  <SmartLink to={l.url} className="text-[13px] text-[#e0efe9] hover:text-white hover:underline">
+                  <SmartLink to={l.url} className="text-[13px] text-footer-text/85 hover:text-footer-text hover:underline">
                     {l.label}
                   </SmartLink>
                 </li>
@@ -67,13 +67,13 @@ export default function Footer() {
         ))}
       </div>
       <div className="bg-teal">
-        <div className="wrap flex flex-wrap items-center justify-between gap-4 py-5 text-[13px] text-[#e1efed]">
+        <div className="wrap flex flex-wrap items-center justify-between gap-4 py-5 text-[13px] text-footer-text/85">
           <span>{t('footerCopyright')}</span>
           {settings.social?.length > 0 && (
             <ul className="flex flex-wrap gap-4" aria-label="Social links">
               {settings.social.map((s) => (
                 <li key={s.url}>
-                  <SmartLink to={s.url} className="hover:text-white hover:underline">
+                  <SmartLink to={s.url} className="hover:text-footer-text hover:underline">
                     {s.label}
                   </SmartLink>
                 </li>

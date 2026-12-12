@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { api } from '@/lib/api';
 import { MaturityBadge } from '@/components/ui';
 import { MATURITY_OPTIONS, STATUS_OPTIONS } from './lib';
@@ -61,6 +62,24 @@ function QuickPublish({ item, endpoint, reload }) {
 }
 const quickPublish = (endpoint) => (item, { reload, canWrite }) => canWrite && <QuickPublish item={item} endpoint={endpoint} reload={reload} />;
 
+/* ---------- visual editor entry points ---------- */
+const visualLink = (ownerType) => (item, ctx = {}) => (
+  <>
+    <Link to={`/admin/builder/${ownerType}/${item._id}`} className="btn btn-primary btn-sm" aria-label={`Edit ${item.name || item.title} visually`}>
+      Visual editor
+    </Link>
+    {ctx.extra}
+  </>
+);
+const withVisual = (ownerType, rest) => (item, ctx) => visualLink(ownerType)(item, { extra: rest?.(item, ctx) });
+const visualHeader = (ownerType) => ({ item, isNew }) =>
+  !isNew &&
+  item?._id && (
+    <Link to={`/admin/builder/${ownerType}/${item._id}`} className="btn btn-dark">
+      Edit page visually
+    </Link>
+  );
+
 /* ================= Products ================= */
 export const productsConfig = {
   key: 'products',
@@ -69,7 +88,7 @@ export const productsConfig = {
   title: 'Products',
   singular: 'Product',
   description: 'Every product in the ecosystem. Publishing requires no code changes.',
-  help: 'Tip: key features and detailed features are built with the Features grid and Text & image blocks in the product’s Sections tab — there is no separate features module.',
+  help: 'Tip: build each product page visually with “Visual editor” — features, screenshots, FAQs and more are sections you add, reorder and edit with a live preview.',
   emptyText: 'Add your first product to start building the catalog.',
   duplicate: 'server',
   defaultSort: '-updatedAt',
@@ -88,7 +107,8 @@ export const productsConfig = {
     cols.bool('featured', 'Featured', '★ Featured'),
     cols.updated,
   ],
-  rowActions: quickPublish('/admin/products'),
+  rowActions: withVisual('Product', quickPublish('/admin/products')),
+  headerActions: visualHeader('Product'),
   publicPath: (p) => (p.slug ? `/products/${p.slug}${p.status === 'published' ? '' : '?preview=1'}` : null),
   defaults: () => ({ status: 'draft', maturity: 'coming_soon', featured: false, tags: [], industries: [], integrations: [], relatedProducts: [], cta: { primary: { label: 'Request a demo', url: '/contact?type=demo' }, secondary: { label: '', url: '' } }, seo: {} }),
   tabs: [
@@ -148,6 +168,8 @@ export const categoriesConfig = {
     cols.updated,
   ],
   publicPath: (c) => (c.slug ? `/categories/${c.slug}` : null),
+  rowActions: withVisual('Category'),
+  headerActions: visualHeader('Category'),
   defaults: () => ({ icon: '◇', seo: {} }),
   tabs: [
     {
@@ -159,6 +181,7 @@ export const categoriesConfig = {
         { name: 'icon', label: 'Icon (symbol or emoji)', type: 'text', max: 16 },
         order,
         { name: 'description', label: 'Description', type: 'textarea', rows: 3 },
+        { name: 'image', label: 'Image (header and category cards)', type: 'image' },
       ],
     },
     seoTab((f) => `/categories/${f.slug || ''}`),
@@ -232,7 +255,8 @@ export const solutionsConfig = {
   sortOptions: sortByUpdated,
   filters: [statusFilter],
   columns: [{ key: 'name', label: 'Industry', render: (it) => <span className="flex items-center gap-2"><span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-mint-soft text-on-mint">{it.icon || '◇'}</span><span>{it.name}<span className="block text-xs font-normal text-muted">/{it.slug}</span></span></span> }, { key: 'products', label: 'Products', render: (it) => it.products?.length || 0 }, cols.status, cols.updated],
-  rowActions: quickPublish('/admin/solutions'),
+  rowActions: withVisual('Solution', quickPublish('/admin/solutions')),
+  headerActions: visualHeader('Solution'),
   publicPath: (s) => (s.slug ? `/solutions/${s.slug}` : null),
   defaults: () => ({ status: 'draft', icon: '◇', challenges: [], useCases: [], features: [], products: [], screenshots: [], seo: {} }),
   tabs: [
@@ -474,45 +498,5 @@ export const blogConfig = {
       ],
     },
     seoTab((f) => `/resources/${f.slug || ''}`),
-  ],
-};
-
-/* ================= Pages ================= */
-export const pagesConfig = {
-  key: 'pages',
-  perm: 'pages',
-  endpoint: '/admin/pages',
-  title: 'Pages',
-  singular: 'Page',
-  titleField: 'title',
-  description: 'CMS pages such as About, Privacy policy and Terms. Body text and/or sections.',
-  emptyText: 'Create pages like About, Privacy policy or Terms of use.',
-  defaultSort: '-updatedAt',
-  sortOptions: sortByUpdatedTitle,
-  filters: [statusFilter],
-  columns: [{ key: 'title', label: 'Title', render: (it) => <span>{it.title}<span className="block text-xs font-normal text-muted">/{it.slug}</span></span> }, cols.status, cols.updated],
-  rowActions: quickPublish('/admin/pages'),
-  publicPath: (p) => (p.slug ? `/${p.slug}${p.status === 'published' ? '' : '?preview=1'}` : null),
-  defaults: () => ({ status: 'draft', seo: {} }),
-  tabs: [
-    {
-      key: 'details',
-      label: 'Content',
-      fields: [
-        { name: 'title', label: 'Title', type: 'text' },
-        slug,
-        { name: 'summary', label: 'Summary', type: 'textarea', rows: 2, full: true },
-        { name: 'body', label: 'Body', type: 'markdown', rows: 16, hint: 'Optional. You can also build the page from sections.' },
-        status,
-        order,
-      ],
-    },
-    {
-      key: 'sections',
-      label: 'Sections',
-      requiresSaved: true,
-      render: ({ item }) => <SectionBuilder ownerType="Page" owner={item?._id} previewUrl={item?.slug ? `/${item.slug}?preview=1` : undefined} />,
-    },
-    seoTab((f) => `/${f.slug || ''}`),
   ],
 };

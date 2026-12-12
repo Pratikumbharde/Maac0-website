@@ -22,7 +22,7 @@ function validate(v) {
 function ConsentText({ text }) {
   const parts = text.split(/(privacy (?:policy|notice))/i);
   const link = (label, key) => (
-    <Link key={key} to="/privacy" className="text-moss underline">
+    <Link key={key} to="/privacy" className="text-link underline">
       {label}
     </Link>
   );
@@ -207,7 +207,7 @@ export default function LeadForm({ defaultType = 'general', productId, productSl
           {settings.privacyNotice ? (
             <>
               {settings.privacyNotice}{' '}
-              <Link to="/privacy" className="text-moss underline">
+              <Link to="/privacy" className="text-link underline">
                 privacy notice
               </Link>
               .
@@ -218,7 +218,7 @@ export default function LeadForm({ defaultType = 'general', productId, productSl
         </span>
       </label>
       {errors.consent && (
-        <small role="alert" className="mt-1 block text-[#b42318]">
+        <small role="alert" className="mt-1 block text-danger">
           {errors.consent}
         </small>
       )}
@@ -227,7 +227,7 @@ export default function LeadForm({ defaultType = 'general', productId, productSl
         <Button type="submit" variant="dark" loading={status.state === 'loading'}>
           {submitLabel || (values.enquiryType === 'demo' ? t('requestDemo') : t('formSubmit'))}
         </Button>
-        <span id={`${uid}-status`} role="status" className={cx('text-[13px]', status.state === 'error' ? 'text-[#b42318]' : 'text-muted')}>
+        <span id={`${uid}-status`} role="status" className={cx('text-[13px]', status.state === 'error' ? 'text-danger' : 'text-muted')}>
           {status.message}
         </span>
       </div>

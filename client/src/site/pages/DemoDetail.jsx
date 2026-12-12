@@ -50,7 +50,7 @@ function Walkthrough({ steps }) {
               type="button"
               onClick={() => setI(idx)}
               aria-current={idx === i ? 'step' : undefined}
-              className={cx('flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left text-[14px]', idx === i ? 'bg-[#202522] text-white' : 'hover:bg-sage')}
+              className={cx('flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left text-[14px]', idx === i ? 'bg-btn-dark-bg text-btn-dark-text' : 'hover:bg-sage')}
             >
               <span className={cx('grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold', idx === i ? 'bg-lime text-on-lime' : idx < i ? 'bg-mint text-on-mint' : 'bg-sage')}>
                 {idx < i ? '✓' : idx + 1}
@@ -71,7 +71,7 @@ function Walkthrough({ steps }) {
           {hasMobile && (
             <div className="flex gap-1 rounded-full bg-sage p-1" role="group" aria-label="Device preview">
               {['desktop', 'mobile'].map((d) => (
-                <button key={d} type="button" aria-pressed={device === d} onClick={() => setDevice(d)} className={cx('rounded-full px-3 py-1 text-[12px] capitalize', device === d && 'bg-[#202522] text-white')}>
+                <button key={d} type="button" aria-pressed={device === d} onClick={() => setDevice(d)} className={cx('rounded-full px-3 py-1 text-[12px] capitalize', device === d && 'bg-btn-dark-bg text-btn-dark-text')}>
                   {d}
                 </button>
               ))}
@@ -83,7 +83,7 @@ function Walkthrough({ steps }) {
             {img ? (
               <Img src={img} alt={`${s.title} — step ${i + 1}`} eager sizes="(max-width: 1024px) 100vw, 70vw" />
             ) : (
-              <div className="grid aspect-[4/3] place-items-center bg-[#e5eae3] text-[#647069]">No screenshot for this step</div>
+              <div className="grid aspect-[4/3] place-items-center bg-sage text-muted">No screenshot for this step</div>
             )}
             {img && s.hotspot && <span className="hotspot" style={{ left: `${s.hotspot.x}%`, top: `${s.hotspot.y}%` }} aria-hidden="true" />}
           </div>

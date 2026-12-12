@@ -1,9 +1,8 @@
 import { useSearchParams } from 'react-router';
 import { ENQUIRY_TYPES } from '@/lib/format';
 import { useSite } from '../context';
-import PageSeo from '../components/PageSeo';
 import LeadForm from '../components/LeadForm';
-import { PageHead, Pill } from '../components/common';
+import { Pill } from '../components/common';
 
 const INTRO = {
   sales: 'Talk to our sales team about products, plans and bundles.',
@@ -13,9 +12,9 @@ const INTRO = {
   partnership: 'Interested in partnering or building an integration? Let’s talk.',
 };
 
-export default function Contact() {
-  const { settings, pageHeaders } = useSite();
-  const head = pageHeaders.contact;
+/** Contact module: enquiry-type tabs, the lead form and contact details. */
+export default function ContactForm() {
+  const { settings } = useSite();
   const [params, setParams] = useSearchParams();
   const type = ENQUIRY_TYPES[params.get('type')] ? params.get('type') : 'sales';
   const productSlug = params.get('product') || undefined;
@@ -27,12 +26,8 @@ export default function Contact() {
   };
 
   return (
-    <div className="wrap">
-      <PageSeo title={head.overline || head.title} description="Contact sales, request a demo, get support or ask a question." />
-      <PageHead overline={head.overline} title={head.title}>
-        {head.intro}
-        <span className="mt-1 block text-[15px]">{INTRO[type]}</span>
-      </PageHead>
+    <div>
+      <p className="mb-4 text-[15px] text-muted">{INTRO[type]}</p>
       <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Enquiry type">
         {Object.entries(ENQUIRY_TYPES).map(([k, v]) => (
           <Pill key={k} role="tab" aria-selected={type === k} active={type === k} onClick={() => setType(k)}>
@@ -49,7 +44,7 @@ export default function Contact() {
               {c.salesEmail && (
                 <p>
                   <span className="block text-[12px] text-muted">Sales</span>
-                  <a href={`mailto:${c.salesEmail}`} className="text-moss underline">
+                  <a href={`mailto:${c.salesEmail}`} className="text-link underline">
                     {c.salesEmail}
                   </a>
                 </p>
@@ -57,7 +52,7 @@ export default function Contact() {
               {c.supportEmail && (
                 <p>
                   <span className="block text-[12px] text-muted">Support</span>
-                  <a href={`mailto:${c.supportEmail}`} className="text-moss underline">
+                  <a href={`mailto:${c.supportEmail}`} className="text-link underline">
                     {c.supportEmail}
                   </a>
                 </p>
@@ -65,7 +60,7 @@ export default function Contact() {
               {c.email && !c.salesEmail && (
                 <p>
                   <span className="block text-[12px] text-muted">Email</span>
-                  <a href={`mailto:${c.email}`} className="text-moss underline">
+                  <a href={`mailto:${c.email}`} className="text-link underline">
                     {c.email}
                   </a>
                 </p>
@@ -73,7 +68,7 @@ export default function Contact() {
               {c.phone && (
                 <p>
                   <span className="block text-[12px] text-muted">Phone</span>
-                  <a href={`tel:${c.phone.replace(/\s/g, '')}`} className="text-moss underline">
+                  <a href={`tel:${c.phone.replace(/\s/g, '')}`} className="text-link underline">
                     {c.phone}
                   </a>
                 </p>

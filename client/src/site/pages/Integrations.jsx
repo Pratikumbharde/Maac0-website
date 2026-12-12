@@ -3,16 +3,13 @@ import { useSearchParams } from 'react-router';
 import { useApi, useDebounced } from '@/lib/hooks';
 import { qs } from '@/lib/api';
 import { Button, EmptyState, ErrorState } from '@/components/ui';
-import { useSite } from '../context';
-import PageSeo from '../components/PageSeo';
-import { CardGridSkeleton, PageHead, Pill } from '../components/common';
-import { CtaBand, IntegrationCard } from '../sections/Sections';
+import { CardGridSkeleton, Pill } from '../components/common';
+import { CtaBand, IntegrationCard } from '../sections/blocks';
 
 const KINDS = { native: 'Native', partner: 'Partner', api: 'API-based', planned: 'Planned' };
 
-export default function Integrations() {
-  const { pageHeaders } = useSite();
-  const head = pageHeaders.integrations;
+/** Integration directory module: search, category and type filters. */
+export default function IntegrationDirectory() {
   const [params, setParams] = useSearchParams();
   const f = { q: params.get('q') || '', category: params.get('category') || '', kind: params.get('kind') || '' };
   const [q, setQ] = useState(f.q);
@@ -33,11 +30,7 @@ export default function Integrations() {
   const active = f.q || f.category || f.kind;
 
   return (
-    <div className="wrap">
-      <PageSeo title={head.overline || head.title} description="Integrations supported by our products — native, partner and API-based connections." />
-      <PageHead overline={head.overline} title={head.title}>
-        {head.intro}
-      </PageHead>
+    <div>
 
       <div role="search" className="card mb-6 grid gap-3 p-4 md:grid-cols-[2fr_1fr] md:items-end">
         <label className="label">

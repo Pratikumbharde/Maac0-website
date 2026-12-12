@@ -7,6 +7,7 @@ import { HttpError, uniqueSlug } from '../../lib/util.js';
 import * as M from '../../models/index.js';
 import * as V from '../../validators/schemas.js';
 import sections from './sections.js';
+import builder from './builder.js';
 import media from './media.js';
 import leads from './leads.js';
 import users from './users.js';
@@ -41,7 +42,12 @@ r.post('/products/:id/duplicate', requirePermission('products:write'), async (re
   res.status(201).json(copy);
 });
 
-const deleteSections = (ownerType) => (doc) => M.Section.deleteMany({ ownerType, owner: doc._id });
+const deleteSections = (ownerType) => (doc) =>
+  Promise.all([
+    M.Section.deleteMany({ ownerType, owner: doc._id }),
+    M.BuilderDraft.deleteMany({ ownerType, owner: doc._id }),
+    M.ContentVersion.deleteMany({ ownerType, owner: doc._id }),
+  ]);
 
 r.use('/products', crudRouter(M.Product, {
   resource: 'products', schema: V.productSchema,
@@ -55,6 +61,7 @@ r.use('/categories', crudRouter(M.Category, {
   onDelete: async (doc) => {
     const n = await M.Product.countDocuments({ category: doc._id });
     if (n) throw new HttpError(409, `Category is used by ${n} product(s). Reassign them first.`);
+    await deleteSections('Category')(doc);
   },
 }));
 r.use('/demos', crudRouter(M.Demo, {
@@ -91,11 +98,17 @@ r.use('/blog', crudRouter(M.BlogPost, {
   searchFields: ['title', 'excerpt', 'slug'], filterFields: ['status', 'type'],
   defaultSort: { updatedAt: -1 }, sortFields: ['createdAt', 'updatedAt', 'publishedAt', 'title'],
 }));
+r.use('/builder', builder);
 r.use('/pages', crudRouter(M.Page, {
   resource: 'pages', schema: V.pageSchema, slugFrom: 'title',
-  searchFields: ['title', 'slug'], filterFields: ['status'],
-  sortFields: ['createdAt', 'updatedAt', 'order', 'title'],
-  onDelete: deleteSections('Page'),
+  searchFields: ['title', 'slug', 'path'], filterFields: ['status', 'parent'],
+  defaultSort: { path: 1 }, sortFields: ['createdAt', 'updatedAt', 'order', 'title', 'path'],
+  onDelete: async (doc) => {
+    if (doc.system) throw new HttpError(409, 'Built-in pages cannot be deleted. Hide them by setting them to draft instead.');
+    const kids = await M.Page.countDocuments({ parent: doc.path });
+    if (kids) throw new HttpError(409, `${kids} page(s) sit beneath this page. Move or delete them first.`);
+    await deleteSections('Page')(doc);
+  },
 }));
 
 r.use('/sections', sections);

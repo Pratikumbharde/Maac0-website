@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { api, qs } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Button, EmptyState, LoadingBlock, cx } from '@/components/ui';
@@ -6,7 +7,7 @@ import { FormFields } from './fields';
 import { IconButton, Modal, Switch } from './ui';
 import { AdminError, useAuthAware } from './guards';
 import { useAuth, useConfirm, useToast } from './providers';
-import { SECTION_TYPES } from './sectionFields';
+import { SECTION_TYPES, cleanData } from './sectionFields';
 import { useUnsavedWarning } from './ResourceManager';
 
 /**
@@ -36,8 +37,8 @@ export default function SectionBuilder({ ownerType, owner, previewUrl }) {
 
   const typeMeta = useMemo(() => {
     const server = Object.fromEntries((types.data?.types || []).map((t) => [t.type, t]));
-    return Object.fromEntries(Object.entries(SECTION_TYPES).map(([k, v]) => [k, { ...v, label: server[k]?.label || v.label, description: server[k]?.description || v.description }]));
-  }, [types.data]);
+    return Object.fromEntries(Object.entries(SECTION_TYPES).filter(([, v]) => !v.productOnly || ownerType === 'Product').map(([k, v]) => [k, { ...v, label: server[k]?.label || v.label, description: server[k]?.description || v.description }]));
+  }, [types.data, ownerType]);
 
   const persistOrder = async (next, prev) => {
     setSections(next);
@@ -143,7 +144,10 @@ export default function SectionBuilder({ ownerType, owner, previewUrl }) {
         <p className="max-w-2xl text-sm text-muted">
           Sections render top to bottom on the public page. Drag cards (or use ↑ ↓) to reorder, toggle to hide a section without deleting it. Each section saves on its own.
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link to={`/admin/builder/${ownerType}/${owner}`} className="btn btn-primary">
+            Open visual editor
+          </Link>
           {previewUrl && (
             <a href={previewUrl} target="_blank" rel="noopener noreferrer" className="btn btn-secondary">
               Preview page ↗
@@ -278,7 +282,7 @@ function SectionEditor({ section, meta, canWrite, onDirty, onSaved }) {
     setSaving(true);
     setErrors({});
     try {
-      const doc = await api.put(`/admin/sections/${section._id}`, { name: form.name, data: form.data });
+      const doc = await api.put(`/admin/sections/${section._id}`, { name: form.name, data: cleanData(form.data) });
       onSaved(doc);
       toast.success('Section saved');
     } catch (e) {

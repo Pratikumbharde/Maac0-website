@@ -66,23 +66,58 @@ export const LABELS = {
   footerCopyright: '© {year} {company}. All rights reserved.',
 };
 
-/** Brand theme. Colours are CSS hex values; applied as CSS variables at runtime. */
+/**
+ * Theme builder tokens. Colour groups are edited separately for light and dark mode; each key maps to a CSS
+ * variable used across the public site (see client/src/site/theme.js). `THEME_FIELDS` describes them for the
+ * admin theme builder (group, label, help).
+ */
+const LIGHT = {
+  // text
+  ink: '#202522', muted: '#647069', overline: '#607168', link: '#426851', heading: '#202522',
+  // surfaces
+  pageBg1: '#dce7e4', pageBg2: '#f1f2ee', pageBg3: '#e5eae3', glow1: '#c5d6e9', glow2: '#f5eccd',
+  surface: '#ffffff', panel: '#ffffff', cardBorder: '#ffffff', line: '#e5e8e4', sage: '#edf2e9',
+  // brand
+  lime: '#d7f969', limeStrong: '#b5e532', onLime: '#17251c', mint: '#b7dcc8', mintSoft: '#d8e9df', onMint: '#204d3b', moss: '#426851',
+  // buttons & forms
+  btnDarkBg: '#202522', btnDarkText: '#ffffff', btnSecondaryBg: '#ffffff', btnSecondaryText: '#202522', inputBg: '#ffffff', inputBorder: '#e5e8e4', focus: '#78952a',
+  // header, bands & footer
+  headerBg: '#ffffff', headerText: '#202522', announceBg: '#d7f969', announceText: '#17251c',
+  deep: '#101d18', deepText: '#ffffff', footerBg: '#0f5c45', footerText: '#ffffff', teal: '#004a4b', forest: '#0f5c45',
+  // status
+  success: '#1f7a4d', warning: '#8a6d1d', danger: '#b42318', badgeLiveBg: '#d7f969', badgeBetaBg: '#b7dcc8', badgeSoonBg: '#edf2e9',
+};
+const DARK = {
+  ...LIGHT,
+  ink: '#eef4ed', muted: '#b5c1b8', overline: '#b7dcc8', link: '#b7dcc8', heading: '#eef4ed',
+  pageBg1: '#16231c', pageBg2: '#121c17', pageBg3: '#121c17', glow1: '#16231c', glow2: '#16231c',
+  surface: '#29332d', panel: '#29332d', cardBorder: '#435147', line: '#435147', sage: '#33423a', moss: '#b7dcc8',
+  btnDarkBg: '#d7f969', btnDarkText: '#17251c', btnSecondaryBg: '#29332d', btnSecondaryText: '#eef4ed', inputBg: '#29332d', inputBorder: '#435147',
+  headerBg: '#1b2620', headerText: '#eef4ed', badgeSoonBg: '#33423a',
+};
 export const THEME = {
-  ink: '#202522',
-  muted: '#647069',
-  lime: '#d7f969',
-  limeStrong: '#b5e532',
-  onLime: '#17251c',
-  mint: '#b7dcc8',
-  mintSoft: '#d8e9df',
-  moss: '#426851',
-  forest: '#0f5c45',
-  teal: '#004a4b',
-  deep: '#101d18',
+  light: LIGHT,
+  dark: DARK,
   fontFamily: "'Segoe UI', 'Inter', system-ui, -apple-system, Arial, sans-serif",
-  radius: 18,
+  headingFont: '', // empty = same as body
+  fontSize: 15, // base body size, px
+  headingWeight: 600,
+  radius: 18, // cards, px
+  buttonRadius: 999, // px (999 = pill)
+  shadow: 'soft', // none | soft | strong
   defaultMode: 'light', // light | dark | system
 };
+const G = (group, label, help = '') => ({ group, label, help });
+export const THEME_FIELDS = {
+  ink: G('Text', 'Body text'), heading: G('Text', 'Headings'), muted: G('Text', 'Secondary text'), overline: G('Text', 'Small labels (eyebrows)'), link: G('Text', 'Links'),
+  pageBg1: G('Page background', 'Gradient start'), pageBg2: G('Page background', 'Gradient middle'), pageBg3: G('Page background', 'Gradient end'), glow1: G('Page background', 'Glow (left)'), glow2: G('Page background', 'Glow (right)'),
+  surface: G('Cards & panels', 'Surface (menus, dialogs)'), panel: G('Cards & panels', 'Card background'), cardBorder: G('Cards & panels', 'Card border'), line: G('Cards & panels', 'Dividers & borders'), sage: G('Cards & panels', 'Hover / subtle fill'),
+  lime: G('Brand', 'Accent (primary buttons, highlights)'), limeStrong: G('Brand', 'Accent hover / strong'), onLime: G('Brand', 'Text on accent'), mint: G('Brand', 'Secondary brand colour'), mintSoft: G('Brand', 'Secondary (soft)'), onMint: G('Brand', 'Text on secondary'), moss: G('Brand', 'Accent text (highlight line)'),
+  btnDarkBg: G('Buttons & forms', 'Dark button background'), btnDarkText: G('Buttons & forms', 'Dark button text'), btnSecondaryBg: G('Buttons & forms', 'Outline button background'), btnSecondaryText: G('Buttons & forms', 'Outline button text'), inputBg: G('Buttons & forms', 'Form field background'), inputBorder: G('Buttons & forms', 'Form field border'), focus: G('Buttons & forms', 'Focus ring'),
+  headerBg: G('Header & footer', 'Header background'), headerText: G('Header & footer', 'Header text'), announceBg: G('Header & footer', 'Announcement bar'), announceText: G('Header & footer', 'Announcement text'), footerBg: G('Header & footer', 'Footer background'), footerText: G('Header & footer', 'Footer text'), teal: G('Header & footer', 'Footer bottom bar'), deep: G('Header & footer', 'Dark sections background'), deepText: G('Header & footer', 'Dark sections text'), forest: G('Header & footer', 'Deep green (accents)'),
+  success: G('Status', 'Success'), warning: G('Status', 'Warning'), danger: G('Status', 'Error / danger'), badgeLiveBg: G('Status', '“Live” badge'), badgeBetaBg: G('Status', '“Beta” badge'), badgeSoonBg: G('Status', '“Coming soon” badge'),
+};
+export const COLOR_KEYS = Object.keys(LIGHT);
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
@@ -101,6 +136,19 @@ export function mergeSections(stored) {
   return out;
 }
 
+/** Theme: per-mode colour sets; older flat themes ({ lime: '#…' }) are treated as light-mode values. */
+export function mergeTheme(stored = {}) {
+  const s = isObj(stored) ? stored : {};
+  const flat = Object.fromEntries(COLOR_KEYS.filter((k) => typeof s[k] === 'string').map((k) => [k, s[k]]));
+  const out = { ...THEME };
+  for (const k of Object.keys(THEME)) if (k !== 'light' && k !== 'dark' && s[k] !== undefined && s[k] !== '') out[k] = s[k];
+  out.light = { ...LIGHT, ...flat, ...(isObj(s.light) ? s.light : {}) };
+  // Brand colours set before dark mode was editable also apply in dark mode.
+  const shared = ['lime', 'limeStrong', 'onLime', 'mint', 'mintSoft', 'onMint', 'forest', 'teal', 'deep'];
+  out.dark = { ...DARK, ...Object.fromEntries(shared.filter((k) => flat[k]).map((k) => [k, flat[k]])), ...(isObj(s.dark) ? s.dark : {}) };
+  return out;
+}
+
 function mergeKeyed(defaults, stored) {
   const out = {};
   for (const [k, v] of Object.entries(defaults)) out[k] = isObj(v) ? { ...v, ...(isObj(stored?.[k]) ? stored[k] : {}) } : (stored?.[k] ?? v);
@@ -115,6 +163,6 @@ export function withDefaults(s = {}) {
     home: { ...home, sections: mergeSections(home.sections) },
     pageHeaders: mergeKeyed(PAGE_HEADERS, s.pageHeaders),
     labels: mergeKeyed(LABELS, s.labels),
-    theme: mergeKeyed(THEME, s.theme),
+    theme: mergeTheme(s.theme),
   };
 }

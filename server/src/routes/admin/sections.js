@@ -1,38 +1,69 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { Section, Product, Page, Solution } from '../../models/index.js';
+import { Section, Product, Page, Solution, Category } from '../../models/index.js';
 import { requirePermission } from '../../middleware/auth.js';
 import { HttpError } from '../../lib/util.js';
 import { audit } from '../../lib/audit.js';
 import { sectionSchema, sectionUpdateSchema, sectionDataSchemas, reorderSchema } from '../../validators/schemas.js';
 
 const r = Router();
-const OWNERS = { Product, Page, Solution };
+export const OWNERS = { Product, Page, Solution, Category };
 
+// group: content | media | catalog | module — used by the "Add section" gallery.
 export const SECTION_TYPE_INFO = [
-  { type: 'hero', label: 'Hero', description: 'Headline, intro, image and call-to-action buttons.' },
-  { type: 'richText', label: 'Rich text', description: 'Long-form text with headings, lists and links (Markdown).' },
-  { type: 'textImage', label: 'Text & image', description: 'Copy with bullet points beside a screenshot.' },
-  { type: 'featuresGrid', label: 'Features grid', description: 'Key capabilities as a grid of cards.' },
-  { type: 'gallery', label: 'Screenshot gallery', description: 'Real product screenshots with captions and lightbox.' },
-  { type: 'video', label: 'Video', description: 'YouTube, Vimeo, Loom or hosted video with transcript.' },
-  { type: 'interactiveDemo', label: 'Interactive demo', description: 'Link a guided walkthrough or sandbox demo.' },
-  { type: 'stats', label: 'Statistics', description: 'Verified figures only — each with a source.' },
-  { type: 'benefits', label: 'Benefits', description: 'Business outcomes and use cases.' },
-  { type: 'workflow', label: 'Workflow / how it works', description: 'Numbered steps explaining the process.' },
-  { type: 'specs', label: 'Technical & security specs', description: 'Label/value list of specifications.' },
-  { type: 'integrations', label: 'Integrations', description: "Shows the product's linked integrations." },
-  { type: 'pricing', label: 'Pricing', description: "Shows the product's published pricing plans." },
-  { type: 'testimonials', label: 'Testimonials', description: 'Shows approved testimonials for the product.' },
-  { type: 'faq', label: 'FAQs', description: 'Questions and answers (adds FAQ structured data).' },
-  { type: 'cta', label: 'Call to action', description: 'Closing banner with buttons.' },
+  { type: 'hero', group: 'content', label: 'Hero', description: 'Big headline, intro text, image and buttons.' },
+  { type: 'richText', group: 'content', label: 'Text', description: 'Headings, paragraphs, lists and links.' },
+  { type: 'textImage', group: 'media', label: 'Text & image', description: 'Text and bullet points beside a picture.' },
+  { type: 'image', group: 'media', label: 'Image', description: 'A single picture with an optional caption.' },
+  { type: 'banner', group: 'media', label: 'Image banner', description: 'Full-width background image with text and buttons.' },
+  { type: 'gallery', group: 'media', label: 'Image gallery', description: 'A grid of pictures that open in a lightbox.' },
+  { type: 'cards', group: 'media', label: 'Cards', description: 'Cards with an image or icon, title, text and link.' },
+  { type: 'logos', group: 'media', label: 'Logo strip', description: 'A row of logos (partners, certifications).' },
+  { type: 'video', group: 'media', label: 'Video', description: 'YouTube, Vimeo, Loom or uploaded video.' },
+  { type: 'featuresGrid', group: 'content', label: 'Features', description: 'Key capabilities with icons.' },
+  { type: 'benefits', group: 'content', label: 'Benefits', description: 'Business outcomes as a numbered list.' },
+  { type: 'workflow', group: 'content', label: 'Step by step', description: 'A numbered process.' },
+  { type: 'stats', group: 'content', label: 'Key figures', description: 'Large numbers with labels (verified only).' },
+  { type: 'table', group: 'content', label: 'Table', description: 'Rows and columns of information.' },
+  { type: 'specs', group: 'content', label: 'Specifications', description: 'Label and value list.' },
+  { type: 'quote', group: 'content', label: 'Quote', description: 'A highlighted quotation with its author.' },
+  { type: 'faq', group: 'content', label: 'Questions & answers', description: 'Questions that open to show answers.' },
+  { type: 'cta', group: 'content', label: 'Call to action', description: 'A banner inviting visitors to act.' },
+  { type: 'leadForm', group: 'content', label: 'Enquiry form', description: 'A contact form; enquiries go to Leads.' },
+  { type: 'spacer', group: 'content', label: 'Spacer / divider', description: 'Extra space or a line between sections.' },
+  { type: 'productGrid', group: 'catalog', label: 'Products', description: 'Featured, all, by category or hand-picked products.' },
+  { type: 'productMarquee', group: 'catalog', label: 'Product marquee', description: 'A scrolling strip of product logos.' },
+  { type: 'categoryGrid', group: 'catalog', label: 'Categories', description: 'All product categories with counts.' },
+  { type: 'solutionGrid', group: 'catalog', label: 'Industry solutions', description: 'Published industry solutions.' },
+  { type: 'demoGrid', group: 'catalog', label: 'Demos', description: 'Latest published demos.' },
+  { type: 'integrationGrid', group: 'catalog', label: 'Integrations', description: 'Published integrations.' },
+  { type: 'testimonialGrid', group: 'catalog', label: 'Testimonials', description: 'Approved testimonials only.' },
+  { type: 'caseStudyGrid', group: 'catalog', label: 'Case studies', description: 'Verified case studies only.' },
+  { type: 'resourceGrid', group: 'catalog', label: 'Latest resources', description: 'Newest articles and guides.' },
+  { type: 'ecosystem', group: 'catalog', label: 'Ecosystem band', description: 'Dark band showing categories and product count.' },
+  { type: 'showcase', group: 'catalog', label: 'Product showcase', description: 'A flagship product with its screenshot.' },
+  { type: 'interactiveDemo', group: 'catalog', label: 'Interactive demo', description: 'Embed a guided walkthrough.' },
+  { type: 'integrations', group: 'catalog', label: "This product's integrations", description: 'On product pages: its integrations.' },
+  { type: 'pricing', group: 'catalog', label: "This product's pricing", description: 'On product pages: its pricing plans.' },
+  { type: 'testimonials', group: 'catalog', label: "This product's testimonials", description: 'On product pages: its testimonials.' },
+  { type: 'module', group: 'module', label: 'Directory / app module', description: 'Product finder, demo center, pricing table, contact form…' },
+];
+export const MODULE_INFO = [
+  { module: 'productDirectory', label: 'Product directory with search and filters' },
+  { module: 'demoCenter', label: 'Demo center with filters' },
+  { module: 'solutionList', label: 'Industry solutions list' },
+  { module: 'integrationDirectory', label: 'Integration directory with filters' },
+  { module: 'pricingTable', label: 'Pricing plans by product' },
+  { module: 'resourceLibrary', label: 'Resource library with filters' },
+  { module: 'caseStudyList', label: 'Case study list' },
+  { module: 'contactForm', label: 'Contact form with enquiry types' },
 ];
 
 // Section edits are product/page/solution content edits.
-const permFor = (ownerType) => ({ Product: 'products', Page: 'pages', Solution: 'solutions' })[ownerType];
+export const permFor = (ownerType) => ({ Product: 'products', Page: 'pages', Solution: 'solutions', Category: 'categories' })[ownerType];
 const canEdit = (req, ownerType) => requirePermission(`${permFor(ownerType)}:write`)(req, null, () => {});
 
-r.get('/types', requirePermission('sections:read'), (req, res) => res.json({ types: SECTION_TYPE_INFO }));
+r.get('/types', requirePermission('sections:read'), (req, res) => res.json({ types: SECTION_TYPE_INFO, modules: MODULE_INFO }));
 
 r.get('/', requirePermission('sections:read'), async (req, res) => {
   const { ownerType, owner } = req.query;

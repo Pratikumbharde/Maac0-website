@@ -12,11 +12,12 @@ import connectDB from '../config/db.js';
 import * as M from '../models/index.js';
 import sharp from 'sharp';
 import { ensureBaseline } from './bootstrap.js';
+import { ensureSystemPages } from './systemPages.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const reset = process.argv.includes('--reset');
 
-const CONTENT_MODELS = [M.Product, M.Category, M.Section, M.Demo, M.Solution, M.Integration, M.PricingPlan, M.Testimonial, M.CaseStudy, M.Page, M.BlogPost, M.Navigation, M.SiteSettings];
+const CONTENT_MODELS = [M.Product, M.Category, M.Section, M.Demo, M.Solution, M.Integration, M.PricingPlan, M.Testimonial, M.CaseStudy, M.Page, M.BlogPost, M.Navigation, M.SiteSettings, M.BuilderDraft, M.ContentVersion];
 
 async function run() {
   await connectDB();
@@ -25,10 +26,16 @@ async function run() {
   if (reset) {
     for (const Model of CONTENT_MODELS) await Model.deleteMany({});
     console.log('Content collections cleared.');
-  } else if (await M.Product.exists({})) {
-    console.log('Products already exist — skipping sample content. Use `npm run seed -- --reset` to replace it.');
+  } else if ((await M.Product.exists({})) || (await M.Category.exists({}))) {
+    console.log('Content already exists — skipping sample content. Use `npm run seed -- --reset` to replace everything with the samples.');
     return;
   }
+
+  // Built-in pages created by ensureBaseline() on an empty database are rebuilt at the end from the
+  // seeded homepage settings.
+  const sysPages = await M.Page.find({ system: { $ne: null } }).select('_id').lean();
+  await M.Section.deleteMany({ ownerType: 'Page', owner: { $in: sysPages.map((p) => p._id) } });
+  await M.Page.deleteMany({ _id: { $in: sysPages.map((p) => p._id) } });
 
   // ---------- media ----------
   // The sample screenshot ships with the client build (client/public/images), so seeded content
@@ -421,6 +428,7 @@ async function run() {
     privacyNotice: 'We use your details only to respond to this enquiry. See our privacy policy.',
   });
 
+  await ensureSystemPages(); // home + directory pages built from the settings seeded above
   console.log(`Seeded: ${Object.keys(cats).length} categories, ${Object.keys(prods).length} products, ${all.length} sections, ${Object.keys(sols).length} solutions, ${Object.keys(ints).length} integrations, 1 demo, 2 resources, 3 pages.`);
 }
 

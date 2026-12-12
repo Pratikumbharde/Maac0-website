@@ -245,7 +245,8 @@ describe('dynamic site settings', () => {
     assert.ok(s.home.sections.find((x) => x.key === 'featured').title);
     assert.equal(s.pageHeaders.products.title, 'Discover the ecosystem.');
     assert.equal(s.labels.exploreProduct, 'Explore product');
-    assert.match(s.theme.lime, /^#[0-9a-f]{6}$/i);
+    assert.match(s.theme.light.lime, /^#[0-9a-f]{6}$/i);
+    assert.match(s.theme.dark.ink, /^#[0-9a-f]{6}$/i);
     assert.equal(s.leadNotifyEmails, undefined);
   });
 
@@ -254,7 +255,7 @@ describe('dynamic site settings', () => {
       home: { heroTitle: 'Hello', sections: [{ key: 'resources', enabled: true, title: 'Read more' }, { key: 'hero', enabled: false }, { key: 'bogus', enabled: true }] },
       pageHeaders: { products: { title: 'All our apps' } },
       labels: { exploreProduct: 'Open product' },
-      theme: { lime: '#ff0000', radius: '12' },
+      theme: { light: { lime: '#ff0000' }, dark: { footerBg: '#112233' }, radius: '12', shadow: 'strong' },
     });
     assert.equal(res.status, 200);
     const { body } = await request(app).get('/api/public/bootstrap');
@@ -269,15 +270,110 @@ describe('dynamic site settings', () => {
     assert.equal(s.pageHeaders.products.overline, 'All products');
     assert.equal(s.labels.exploreProduct, 'Open product');
     assert.equal(s.labels.watchDemo, 'Watch demo');
-    assert.equal(s.theme.lime, '#ff0000');
+    assert.equal(s.theme.light.lime, '#ff0000');
+    assert.equal(s.theme.dark.footerBg, '#112233');
+    assert.equal(s.theme.dark.lime, '#d7f969');
     assert.equal(s.theme.radius, 12);
-    assert.equal(s.theme.ink, '#202522');
+    assert.equal(s.theme.shadow, 'strong');
+    assert.equal(s.theme.light.ink, '#202522');
   });
 
   test('invalid theme values are rejected', async () => {
-    const bad = await admin.put('/api/admin/settings').send({ theme: { lime: 'red;}body{display:none' } });
+    const bad = await admin.put('/api/admin/settings').send({ theme: { light: { lime: 'red;}body{display:none' } } });
+    assert.equal(bad.status, 400);
+    const unknownKey = await admin.put('/api/admin/settings').send({ theme: { light: { 'x;}': '#ffffff' } } });
+    assert.equal(unknownKey.status, 400);
     assert.equal(bad.status, 400);
     const badFont = await admin.put('/api/admin/settings').send({ theme: { fontFamily: 'x;}</style>' } });
     assert.equal(badFont.status, 400);
+  });
+});
+
+describe('website builder', () => {
+  let pageId;
+  test('built-in pages exist and are served by address', async () => {
+    const home = await request(app).get('/api/public/page?path=/');
+    assert.equal(home.status, 200);
+    assert.equal(home.body.page.system, 'home');
+    assert.ok(home.body.sections.length > 5);
+    const products = await request(app).get('/api/public/page?path=/products');
+    assert.deepEqual(products.body.sections.map((s) => s.type), ['hero', 'module']);
+  });
+
+  test('create a nested page with starter sections', async () => {
+    const parent = await admin.post('/api/admin/builder/pages').send({ title: 'About us', path: '/company', status: 'published', sections: [{ type: 'hero', data: { variant: 'simple', heading: 'About' } }] });
+    assert.equal(parent.status, 201);
+    const res = await admin.post('/api/admin/builder/pages').send({ title: 'Our team', path: 'company/team', sections: [{ type: 'image', data: { image: '/images/x.webp', alt: 'Team' } }] });
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    assert.equal(res.body.path, '/company/team');
+    assert.equal(res.body.parent, '/company');
+    assert.equal(res.body.status, 'draft');
+    pageId = res.body._id;
+    assert.equal((await admin.post('/api/admin/builder/pages').send({ title: 'Dup', path: '/company/team' })).status, 409);
+    assert.equal((await admin.post('/api/admin/builder/pages').send({ title: 'Bad', path: '/admin/x' })).status, 400);
+    assert.equal((await request(app).get('/api/public/page?path=/company/team')).status, 404); // still a draft
+  });
+
+  test('draft autosave, publish with validation, versions and restore', async () => {
+    const sections = [
+      { type: 'banner', data: { heading: 'Meet the team', image: '/images/b.webp', overlay: 'dark', style: { tone: 'dark' } } },
+      { type: 'cards', data: { heading: 'People', columns: 3, items: [{ title: 'Asha', description: 'CTO', image: '/images/a.webp' }] } },
+    ];
+    assert.equal((await admin.put(`/api/admin/builder/Page/${pageId}/draft`).send({ sections, fields: { title: 'Team' } })).status, 200);
+    const got = await admin.get(`/api/admin/builder/Page/${pageId}`);
+    assert.equal(got.body.draft.sections.length, 2);
+
+    const bad = await admin.post(`/api/admin/builder/Page/${pageId}/publish`).send({ sections: [{ type: 'image', data: { image: 'javascript:alert(1)' } }] });
+    assert.equal(bad.status, 400);
+    assert.ok(JSON.stringify(bad.body).includes('sections'));
+
+    const pub = await admin.post(`/api/admin/builder/Page/${pageId}/publish`).send({ sections, fields: { title: 'Team', path: '/company/people' }, status: 'published' });
+    assert.equal(pub.status, 200, JSON.stringify(pub.body));
+    assert.equal(pub.body.owner.path, '/company/people');
+    const live = await request(app).get('/api/public/page?path=/company/people');
+    assert.equal(live.status, 200);
+    assert.deepEqual(live.body.sections.map((s) => s.type), ['banner', 'cards']);
+    assert.equal(live.body.parent.path, '/company');
+    assert.equal((await admin.get(`/api/admin/builder/Page/${pageId}`)).body.draft, null);
+
+    await admin.post(`/api/admin/builder/Page/${pageId}/publish`).send({ sections: [sections[0]], fields: {} });
+    const versions = (await admin.get(`/api/admin/builder/Page/${pageId}/versions`)).body.items;
+    assert.equal(versions.length, 2);
+    const restored = await admin.post(`/api/admin/builder/Page/${pageId}/restore/${versions[1]._id}`);
+    assert.equal(restored.body.draft.sections.length, 2);
+    // children listing on the parent
+    const parent = await request(app).get('/api/public/page?path=/company');
+    assert.deepEqual(parent.body.children.map((c) => c.path), ['/company/people']);
+  });
+
+  test('moving a parent page moves the pages beneath it', async () => {
+    const parent = (await admin.get('/api/admin/pages?path=x&q=company')).body.items.find((p) => p.path === '/company');
+    const res = await admin.post(`/api/admin/builder/Page/${parent._id}/publish`).send({ sections: [], fields: { path: '/about-us' } });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal((await request(app).get('/api/public/page?path=/about-us/people')).status, 200);
+  });
+
+  test('built-in pages cannot be deleted or moved', async () => {
+    const home = (await admin.get('/api/admin/pages?q=Home')).body.items.find((p) => p.system === 'home');
+    assert.equal((await admin.del(`/api/admin/pages/${home._id}`)).status, 409);
+    const moved = await admin.post(`/api/admin/builder/Page/${home._id}/publish`).send({ sections: [{ type: 'hero', data: { heading: 'Hi' } }], fields: { path: '/start' } });
+    assert.equal(moved.status, 200);
+    assert.equal(moved.body.owner.path, '/');
+  });
+
+  test('categories and products use the same builder', async () => {
+    const cat = (await admin.post('/api/admin/categories').send({ name: 'Builder cat', image: '/images/c.webp' })).body;
+    const pub = await admin.post(`/api/admin/builder/Category/${cat._id}/publish`).send({ sections: [{ type: 'productGrid', data: { source: 'category', category: cat._id, limit: 6 } }] });
+    assert.equal(pub.status, 200, JSON.stringify(pub.body));
+    const pubCat = await request(app).get(`/api/public/categories/${cat.slug}`);
+    assert.equal(pubCat.body.sections[0].type, 'productGrid');
+    const salesUser = await login('sales@test.local', 'sales-password-1');
+    assert.equal((await salesUser.post(`/api/admin/builder/Category/${cat._id}/publish`).send({ sections: [] })).status, 403);
+  });
+
+  test('sitemap lists builder pages by address', async () => {
+    const res = await request(app).get('/sitemap.xml');
+    assert.match(res.text, /\/about-us\/people</);
+    assert.match(res.text, /\/products</);
   });
 });

@@ -40,6 +40,27 @@ onewebsite/
     └── uploads/             # uploaded media (git-ignored)
 ```
 
+## Website builder
+
+Everything visitors see is built from **sections** and edited visually in the admin panel:
+
+- **Pages** (Admin → Pages): the home page, the directory pages (Products, Demos, Solutions, Integrations, Pricing,
+  Resources, Case studies, Contact) and any number of your own pages at any address, nested as deep as you like
+  (`/about`, `/about/team`). Built-in pages can be edited and hidden but not deleted.
+- **Visual editor**: a live preview of the real site. Click text to change it, click an image to swap it, use the bar
+  above a section to move, duplicate, hide or remove it, and "+ Add section" to insert one from a gallery of 36
+  section types. These include images, banners, galleries, cards, tables, quotes, logo strips, enquiry forms and
+  automatic catalog grids (products, categories, solutions, demos, integrations, testimonials, case studies,
+  resources), plus the interactive directories. Every section has appearance options (background tone, alignment,
+  spacing, anchor).
+- **Drafts and publishing**: edits are autosaved as a draft that visitors don't see, until you press Publish. Each
+  publish is kept in the version history (last 30) and can be restored. Undo/redo and desktop, tablet and phone
+  previews are included.
+- **The same editor is used for products, solutions and categories**. The header and footer are edited in
+  Navigation; colours, fonts and interface wording in Settings.
+
+The contract between the editor, the preview and the API is documented in `docs/BUILDER.md`.
+
 ## Requirements
 
 - Node.js 20+ (tested on 22)

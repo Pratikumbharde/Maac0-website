@@ -7,6 +7,16 @@ import { Modal } from './ui';
 import { useAuth, useToast } from './providers';
 
 export const NAV = [
+  {
+    group: 'Website',
+    items: [
+      { to: 'pages', label: 'Pages', icon: '▢', perm: 'pages:read' },
+      { to: 'navigation', label: 'Navigation', icon: '☷', perm: 'navigation:read' },
+      { to: 'media', label: 'Media library', icon: '▣', perm: 'media:read' },
+      { to: 'theme', label: 'Theme', icon: '◐', perm: 'settings:read' },
+      { to: 'settings', label: 'Settings', icon: '⚙', perm: 'settings:read' },
+    ],
+  },
   { group: 'Overview', items: [{ to: 'dashboard', label: 'Dashboard', icon: '⌂', perm: 'dashboard:read' }] },
   {
     group: 'Catalog',
@@ -26,8 +36,6 @@ export const NAV = [
       { to: 'testimonials', label: 'Testimonials', icon: '❝', perm: 'testimonials:read' },
       { to: 'case-studies', label: 'Case studies', icon: '▤', perm: 'caseStudies:read' },
       { to: 'blog', label: 'Resources & blog', icon: '✎', perm: 'blog:read' },
-      { to: 'pages', label: 'Pages', icon: '▢', perm: 'pages:read' },
-      { to: 'media', label: 'Media library', icon: '▣', perm: 'media:read' },
     ],
   },
   {
@@ -40,9 +48,7 @@ export const NAV = [
   {
     group: 'System',
     items: [
-      { to: 'navigation', label: 'Navigation', icon: '☷', perm: 'navigation:read' },
       { to: 'users', label: 'Users & roles', icon: '⚇', perm: 'users:read' },
-      { to: 'settings', label: 'Settings', icon: '⚙', perm: 'settings:read' },
       { to: 'audit', label: 'Audit log', icon: '⧗', perm: 'audit:read' },
     ],
   },
@@ -50,6 +56,7 @@ export const NAV = [
 
 /** First route the user is allowed to see (used for /admin index). */
 export function firstAllowed(can) {
+  if (can('dashboard:read')) return 'dashboard';
   for (const g of NAV) for (const i of g.items) if (can(i.perm)) return i.to;
   return 'dashboard';
 }

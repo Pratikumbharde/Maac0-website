@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { LoadingBlock } from '@/components/ui';
 import { AuthProvider, ConfirmProvider, OptionsProvider, ToastProvider, useAuth } from './providers';
 import AdminLayout, { firstAllowed } from './Layout';
 import LoginPage from './LoginPage';
@@ -10,7 +11,6 @@ import {
   categoriesConfig,
   demosConfig,
   integrationsConfig,
-  pagesConfig,
   pricingConfig,
   productsConfig,
   solutionsConfig,
@@ -25,8 +25,11 @@ import NavigationPage from './pages/Navigation';
 import UsersPage from './pages/Users';
 import SettingsPage from './pages/Settings';
 import AuditPage from './pages/Audit';
+import PagesAdmin from './builder/PagesAdmin';
+import VisualEditor from './builder/VisualEditor';
+import ThemeBuilder from './builder/ThemeBuilder';
 
-const RESOURCES = [productsConfig, categoriesConfig, demosConfig, solutionsConfig, integrationsConfig, pricingConfig, testimonialsConfig, caseStudiesConfig, blogConfig, pagesConfig];
+const RESOURCES = [productsConfig, categoriesConfig, demosConfig, solutionsConfig, integrationsConfig, pricingConfig, testimonialsConfig, caseStudiesConfig, blogConfig];
 
 function IndexRedirect() {
   const { can } = useAuth();
@@ -41,6 +44,22 @@ export default function AdminApp() {
           <OptionsProvider>
             <Routes>
               <Route path="login" element={<LoginPage />} />
+              <Route
+                path="builder/:ownerType/:id"
+                element={
+                  <RequireUser>
+                    <VisualEditor />
+                  </RequireUser>
+                }
+              />
+              <Route
+                path="theme"
+                element={
+                  <RequireUser>
+                    <ThemeBuilder />
+                  </RequireUser>
+                }
+              />
               <Route element={<AdminLayout />}>
                 <Route index element={<IndexRedirect />} />
                 <Route
@@ -62,6 +81,7 @@ export default function AdminApp() {
                     </Guard>
                   }
                 />
+                <Route path="pages/*" element={<PagesAdmin />} />
                 <Route path="media" element={<MediaPage />} />
                 <Route path="leads" element={<LeadsPage />} />
                 <Route path="seo" element={<SeoPage />} />
@@ -78,6 +98,15 @@ export default function AdminApp() {
       </ToastProvider>
     </AuthProvider>
   );
+}
+
+/** Session check for full-screen routes that live outside the admin layout. */
+function RequireUser({ children }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <LoadingBlock className="min-h-screen" label="Checking your session…" />;
+  if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname + location.search }} />;
+  return children;
 }
 
 function NotFound() {

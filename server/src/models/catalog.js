@@ -9,6 +9,7 @@ const categorySchema = new Schema(
     slug: { type: String, required: true, unique: true, lowercase: true },
     description: String,
     icon: String,
+    image: String, // cover / banner image used on category cards and the category page
     order: { type: Number, default: 0 },
     seo: { type: seoSchema, default: () => ({}) },
   },
@@ -44,13 +45,23 @@ productSchema.index({ status: 1, maturity: 1, featured: -1, order: 1 });
 stampPublished(productSchema);
 
 export const SECTION_TYPES = [
+  // content
   'hero', 'richText', 'textImage', 'featuresGrid', 'gallery', 'video', 'interactiveDemo',
   'stats', 'benefits', 'workflow', 'specs', 'integrations', 'pricing', 'testimonials', 'faq', 'cta',
+  // website builder: images & layout
+  'image', 'banner', 'cards', 'table', 'quote', 'logos', 'leadForm', 'spacer',
+  // website builder: automatic content from the catalog
+  'productGrid', 'productMarquee', 'categoryGrid', 'solutionGrid', 'demoGrid', 'integrationGrid',
+  'caseStudyGrid', 'resourceGrid', 'testimonialGrid', 'ecosystem', 'showcase',
+  // website builder: full interactive modules (directory with filters, contact form…)
+  'module',
 ];
+export const SECTION_OWNERS = ['Product', 'Page', 'Solution', 'Category'];
+export const MODULES = ['productDirectory', 'demoCenter', 'solutionList', 'integrationDirectory', 'pricingTable', 'resourceLibrary', 'caseStudyList', 'contactForm'];
 
 const sectionSchema = new Schema(
   {
-    ownerType: { type: String, enum: ['Product', 'Page', 'Solution'], required: true },
+    ownerType: { type: String, enum: ['Product', 'Page', 'Solution', 'Category'], required: true },
     owner: { type: ObjectId, required: true, refPath: 'ownerType' },
     type: { type: String, enum: SECTION_TYPES, required: true },
     name: String, // internal label shown in the builder

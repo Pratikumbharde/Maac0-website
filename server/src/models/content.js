@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { Schema, ObjectId, publishable, stampPublished, linkSchema } from './common.js';
+import { escapeRegex } from '../lib/util.js';
 
 const titled = new Schema({ title: String, description: String }, { _id: false });
 const shot = new Schema({ image: String, alt: String, caption: String }, { _id: false });
@@ -58,11 +59,43 @@ const pageSchema = new Schema(
   {
     title: { type: String, required: true, trim: true },
     ...publishable,
+    // Full web address, e.g. "/", "/about", "/about/team". Unique across pages.
+    path: { type: String, unique: true, sparse: true, index: true },
+    parent: { type: String, default: '' }, // path of the parent page ('' = top level)
+    // Built-in pages (home, product directory…) can be edited but not deleted, and their address is fixed.
+    system: { type: String, default: null },
+    navLabel: String,
     summary: String,
-    body: String,
+    image: String, // card / social image
+    body: String, // legacy Markdown body (migrated into a rich-text section)
   },
   { timestamps: true },
 );
+
+// Address rules: derived from parent + slug when not given; built-in pages keep their address;
+// moving a page moves the pages beneath it.
+pageSchema.pre('validate', function () {
+  if (!this.path) this.path = this.system === 'home' ? '/' : `${this.parent || ''}/${this.slug}`.replace(/\/{2,}/g, '/');
+  if (this.path !== '/') {
+    const i = this.path.lastIndexOf('/');
+    this.parent = i > 0 ? this.path.slice(0, i) : '';
+  } else this.parent = '';
+  if (!this.isNew && this.system && this.isModified('path')) this.invalidate('path', 'The address of a built-in page cannot be changed');
+});
+pageSchema.pre('save', async function () {
+  if (this.isNew || !this.isModified('path')) return;
+  const prev = await this.constructor.findById(this._id).select('path').lean();
+  this.$locals.oldPath = prev?.path || null;
+});
+pageSchema.post('save', async function () {
+  const from = this.$locals.oldPath;
+  if (!from || from === this.path || from === '/') return;
+  const kids = await this.constructor.find({ path: { $regex: `^${escapeRegex(from)}/` } });
+  for (const k of kids) {
+    k.path = this.path + k.path.slice(from.length);
+    await k.save();
+  }
+});
 stampPublished(pageSchema);
 
 export const RESOURCE_TYPES = ['blog', 'guide', 'tutorial', 'announcement', 'documentation'];
@@ -151,6 +184,34 @@ const mediaSchema = new Schema(
   { timestamps: true },
 );
 
+/** Unpublished working copy of a page/product/solution/category being edited in the visual editor. */
+const builderDraftSchema = new Schema(
+  {
+    ownerType: { type: String, required: true },
+    owner: { type: ObjectId, required: true },
+    sections: { type: Schema.Types.Mixed, default: [] },
+    fields: { type: Schema.Types.Mixed, default: {} },
+    by: String,
+  },
+  { timestamps: true, minimize: false },
+);
+builderDraftSchema.index({ ownerType: 1, owner: 1 }, { unique: true });
+
+/** Snapshot taken every time content is published from the visual editor. */
+const contentVersionSchema = new Schema(
+  {
+    ownerType: { type: String, required: true },
+    owner: { type: ObjectId, required: true },
+    snapshot: { type: Schema.Types.Mixed, required: true },
+    note: String,
+    by: String,
+  },
+  { timestamps: true, minimize: false },
+);
+contentVersionSchema.index({ ownerType: 1, owner: 1, createdAt: -1 });
+
+export const BuilderDraft = mongoose.model('BuilderDraft', builderDraftSchema);
+export const ContentVersion = mongoose.model('ContentVersion', contentVersionSchema);
 export const Solution = mongoose.model('Solution', solutionSchema);
 export const Testimonial = mongoose.model('Testimonial', testimonialSchema);
 export const CaseStudy = mongoose.model('CaseStudy', caseStudySchema);

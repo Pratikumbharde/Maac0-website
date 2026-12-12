@@ -2,6 +2,7 @@ import env from '../config/env.js';
 import { Role, User } from '../models/index.js';
 import { DEFAULT_ROLES } from '../lib/permissions.js';
 import { hashPassword } from '../lib/util.js';
+import { ensureSystemPages } from './systemPages.js';
 
 /**
  * Idempotent baseline: built-in roles exist, and a Super Admin is created from
@@ -15,6 +16,8 @@ export async function ensureBaseline({ quiet = env.isTest } = {}) {
   }
   // Super Admin permissions are always full.
   await Role.updateOne({ key: 'super_admin' }, { $set: { permissions: ['*'] } });
+  // Website builder: built-in pages (home, directories…) always exist.
+  await ensureSystemPages();
 
   const superRole = await Role.findOne({ key: 'super_admin' });
   if (await User.exists({ role: superRole._id })) return;

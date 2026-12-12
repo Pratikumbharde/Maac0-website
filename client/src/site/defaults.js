@@ -3,36 +3,8 @@
  * correctly before /public/bootstrap loads and whenever a stored setting is missing a key.
  */
 
-/** Home page sections, in display order. `key` identifies the component; everything else is editable. */
-export const HOME_SECTIONS = [
-  { key: 'hero', label: 'Hero', enabled: true },
-  { key: 'marquee', label: 'Product marquee', enabled: true, overline: 'Your connected ecosystem' },
-  { key: 'featured', label: 'Featured products', enabled: true, overline: 'Featured products', title: 'Find the right software for every business need.', subtitle: '', ctaLabel: 'View all products →', ctaUrl: '/products' },
-  { key: 'categories', label: 'Product categories', enabled: true, overline: 'Product categories', title: 'Browse by business need.', subtitle: '' },
-  { key: 'ecosystem', label: 'Ecosystem band (dark)', enabled: true, overline: 'Ecosystem overview', ctaLabel: 'Explore all products', ctaUrl: '/products' },
-  { key: 'showcase', label: 'Flagship product showcase', enabled: true, overline: 'Flagship product', title: 'See the product in action.', subtitle: '' },
-  { key: 'solutions', label: 'Industry solutions', enabled: true, overline: 'Industry solutions', title: 'Built around the way your industry works.', subtitle: '', ctaLabel: 'All solutions →', ctaUrl: '/solutions' },
-  { key: 'demos', label: 'Product demos', enabled: true, overline: 'Product demos', title: 'See how it works before you talk to us.', subtitle: '', ctaLabel: 'Demo center →', ctaUrl: '/demos' },
-  { key: 'integrations', label: 'Integrations', enabled: true, overline: 'Integrations', title: 'Connect the tools you already use.', subtitle: '', ctaLabel: 'Integration directory →', ctaUrl: '/integrations' },
-  { key: 'testimonials', label: 'Testimonials (approved only)', enabled: true, overline: 'Customer voices', title: 'Trusted by teams who use it every day.', subtitle: '' },
-  { key: 'caseStudies', label: 'Case studies (verified only)', enabled: true, overline: 'Case studies', title: 'Verified customer stories.', subtitle: '', ctaLabel: 'All case studies →', ctaUrl: '/case-studies' },
-  { key: 'advantages', label: 'Company advantages', enabled: true, overline: 'Why {siteName}', title: 'Built to be trusted, easy to adopt.', subtitle: '' },
-  { key: 'resources', label: 'Latest resources', enabled: true, overline: 'Resources', title: 'Learn, explore and grow.', subtitle: '', ctaLabel: 'All resources →', ctaUrl: '/resources' },
-  { key: 'finalCta', label: 'Final call to action', enabled: true },
-];
-
-/** Header (overline, title, intro) of each listing page. */
-export const PAGE_HEADERS = {
-  products: { label: 'Products directory (/products)', overline: 'All products', title: 'Discover the ecosystem.', intro: 'Browse every product by category, industry and status.' },
-  demos: { label: 'Demo center (/demos)', overline: 'Product demos', title: 'See the products in action.', intro: 'Watch videos and explore guided walkthroughs that use sample data only.' },
-  solutions: { label: 'Solutions (/solutions)', overline: 'Industry solutions', title: 'Software for the way your industry works.', intro: 'Explore products and workflows for your industry.' },
-  integrations: { label: 'Integrations (/integrations)', overline: 'Integrations', title: 'Connect the tools you already use.', intro: 'Native, partner and API connections — each shows its availability.' },
-  pricing: { label: 'Pricing (/pricing)', overline: 'Pricing', title: 'Choose the right plan for your business.', intro: '' },
-  resources: { label: 'Resources (/resources)', overline: 'Resources', title: 'Learn, explore and grow.', intro: 'Guides, tutorials, announcements and documentation.' },
-  caseStudies: { label: 'Case studies (/case-studies)', overline: 'Case studies', title: 'Verified customer stories.', intro: 'Only stories verified with the customer are published.' },
-  contact: { label: 'Contact (/contact)', overline: 'Contact us', title: 'How can we help?', intro: 'Talk to sales, request a demo or get support. We reply to every enquiry.' },
-  notFound: { label: 'Page not found (404)', overline: '404', title: 'We couldn’t find that page.', intro: 'The link may be broken or the page may have moved.' },
-};
+/** Wording of the 404 page. (Every other page header is now a hero section of a builder page.) */
+export const NOT_FOUND = { overline: '404', title: 'We couldn’t find that page.', intro: 'The link may be broken or the page may have moved.' };
 
 /** Interface wording used across the public site (buttons, badges, form labels, messages). */
 export const LABELS = {

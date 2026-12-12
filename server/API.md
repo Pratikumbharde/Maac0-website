@@ -78,3 +78,8 @@ Slugs are auto-generated from name/title when omitted and kept unique.
 | GET/PUT | `/navigation` | `{ header:[{label,url,mega:'none'\|'products'\|'solutions',children:[{label,url,description}]}], headerCta:{label,url}, footer:[{title,links:[{label,url}]}] }` |
 | GET | `/seo` | `{ items:[{type,_id,name,slug,path,status,seo,issues:[...]}] }` overview of every public entity |
 | GET | `/audit` | paginated audit log `?action&resource&page` |
+
+## Website builder — `/api/admin/builder` and `/api/public/page`
+
+See `docs/BUILDER.md` for the full contract (draft, publish, versions, restore, page creation and duplication, and
+the page-by-address public endpoint).

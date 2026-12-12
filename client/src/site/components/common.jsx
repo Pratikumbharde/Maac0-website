@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { motion, useReducedMotion } from 'motion/react';
 import { Img, MaturityBadge, cx } from '@/components/ui';
 import { useSite } from '../context';
+import { DEFAULT_THEME, contrast } from '../theme';
 
 /** Fade-up on scroll; disabled for reduced-motion users. */
 export function Reveal({ children, className, delay = 0, as = 'div' }) {
@@ -94,12 +95,12 @@ export function LogoTile({ src, name = '', size = 45, className }) {
 }
 
 /** Product screenshot inside an iPad frame (from the V3 design). */
-export function IpadFrame({ src, alt, caption, eager, className }) {
+export function IpadFrame({ src, alt, caption, eager, className, imgProps }) {
   if (!src) return null;
   return (
     <figure className={cx('m-0 w-full min-w-0', className)}>
       <div className="ipad-frame">
-        <Img src={src} alt={alt || ''} eager={eager} sizes="(max-width: 900px) 100vw, 50vw" />
+        <Img src={src} alt={alt || ''} eager={eager} sizes="(max-width: 900px) 100vw, 50vw" {...imgProps} />
       </div>
       {caption && <figcaption className="mt-2.5 text-center text-[11px] text-muted">{caption}</figcaption>}
     </figure>
@@ -154,7 +155,7 @@ export function Pill({ active, children, ...rest }) {
       aria-pressed={active}
       className={cx(
         'rounded-full border px-4 py-2 text-[13px] transition-colors',
-        active ? 'border-[#202522] bg-[#202522] text-white' : 'border-white bg-panel text-ink hover:bg-sage',
+        active ? 'border-btn-dark-bg bg-btn-dark-bg text-btn-dark-text' : 'border-white bg-panel text-ink hover:bg-sage',
       )}
       {...rest}
     >
@@ -166,10 +167,22 @@ export function Pill({ active, children, ...rest }) {
 const MATURITY_LABEL = { live: 'maturityLive', beta: 'maturityBeta', coming_soon: 'maturityComingSoon' };
 
 /** MaturityBadge using the CMS-editable labels. */
+const MATURITY_TOKEN = { live: 'badgeLiveBg', beta: 'badgeBetaBg', coming_soon: 'badgeSoonBg' };
+
+/** Badge colour from the theme builder — only when changed from the default, so the original palette stays. */
+function badgeStyle(theme, dark, maturity) {
+  const token = MATURITY_TOKEN[maturity];
+  const mode = dark ? 'dark' : 'light';
+  const bg = token && theme?.[mode]?.[token];
+  if (!bg || bg === DEFAULT_THEME[mode][token]) return undefined;
+  const color = (contrast(bg, '#17251c') || 0) >= (contrast(bg, '#ffffff') || 0) ? '#17251c' : '#ffffff';
+  return { background: bg, color };
+}
+
 export function Maturity({ maturity, className }) {
-  const { t } = useSite();
+  const { t, theme, dark } = useSite();
   const key = MATURITY_LABEL[maturity];
-  return <MaturityBadge maturity={maturity} label={key ? t(key) : undefined} className={className} />;
+  return <MaturityBadge maturity={maturity} label={key ? t(key) : undefined} className={className} style={badgeStyle(theme, dark, maturity)} />;
 }
 
 export const Arrow = () => (

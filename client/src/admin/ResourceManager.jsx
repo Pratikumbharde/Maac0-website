@@ -371,6 +371,7 @@ function ResourceEditor({ cfg }) {
         }
         actions={
           <>
+            {cfg.headerActions?.({ item: saved, isNew })}
             {publicPath && (
               <a className="btn btn-secondary" href={publicPath} target="_blank" rel="noopener noreferrer">
                 {saved?.status === 'published' ? 'View live ↗' : 'Preview ↗'}

@@ -1,4 +1,4 @@
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { useApi } from '@/lib/hooks';
 import { ButtonLink, ErrorState, LoadingBlock } from '@/components/ui';
 import PageSeo, { breadcrumbLd } from '../components/PageSeo';
@@ -9,6 +9,7 @@ import LeadForm from '../components/LeadForm';
 import { CaseStudyCard, DemoCard } from '../components/cards';
 import { Breadcrumbs, PageHead, Reveal, Section, SectionHead } from '../components/common';
 import SectionRenderer from '../sections/Sections';
+import { faqLd } from '../components/Faq';
 import NotFound from './NotFound';
 
 function TitledGrid({ items, icon, cols = 'md:grid-cols-2 lg:grid-cols-3' }) {
@@ -29,7 +30,9 @@ function TitledGrid({ items, icon, cols = 'md:grid-cols-2 lg:grid-cols-3' }) {
 
 export default function SolutionDetail() {
   const { slug } = useParams();
-  const { data, error, loading, reload } = useApi(`/public/solutions/${encodeURIComponent(slug)}`, { keepPrevious: false });
+  const [params] = useSearchParams();
+  const preview = params.get('preview') === '1';
+  const { data, error, loading, reload } = useApi(`/public/solutions/${encodeURIComponent(slug)}${preview ? '?preview=1' : ''}`, { keepPrevious: false });
   if (loading && !data) return <LoadingBlock className="min-h-[60vh]" label="Loading solution…" />;
   if (error?.status === 404) return <NotFound />;
   if (error && !data)
@@ -39,6 +42,11 @@ export default function SolutionDetail() {
       </div>
     );
 
+  return <SolutionView data={data} preview={preview} />;
+}
+
+/** Solution page layout; `data.sections` may be a builder draft (editor preview). */
+export function SolutionView({ data, preview }) {
   const { solution: s, sections = [], caseStudies = [], demos = [] } = data;
   const crumbs = [
     { label: 'Home', to: '/' },
@@ -46,10 +54,16 @@ export default function SolutionDetail() {
     { label: s.name, to: `/solutions/${s.slug}` },
   ];
   const products = (s.products || []).filter((p) => p && p.slug);
+  const faqs = sections.filter((x) => x.enabled !== false && x.type === 'faq').flatMap((x) => x.data?.items || []);
 
   return (
     <div className="wrap">
-      <PageSeo seo={s.seo} title={`${s.name} solutions`} description={s.summary} image={s.screenshots?.[0]?.image} jsonLd={breadcrumbLd(crumbs)} />
+      <PageSeo seo={s.seo} title={`${s.name} solutions`} description={s.summary} image={s.screenshots?.[0]?.image} noindex={preview} jsonLd={[breadcrumbLd(crumbs), faqLd(faqs)]} />
+      {s.status && s.status !== 'published' && (
+        <div role="status" className="mt-4 rounded-2xl border border-[#e7c96b] bg-[#fff6d6] px-4 py-3 text-[13px] text-[#5a4716]">
+          <b>Preview — {s.status}.</b> This page is not publicly visible until it is published.
+        </div>
+      )}
       <Breadcrumbs items={crumbs} />
       <PageHead
         overline={`${s.icon ? `${s.icon} ` : ''}Industry solution`}

@@ -3,8 +3,7 @@ import { useSite } from '../context';
 import PageSeo from '../components/PageSeo';
 
 export default function NotFound() {
-  const { pageHeaders } = useSite();
-  const head = pageHeaders.notFound;
+  const { notFound: head } = useSite();
   return (
     <div className="wrap py-20">
       <PageSeo title={head.title} noindex />

@@ -4,14 +4,11 @@ import { useApi, useDebounced } from '@/lib/hooks';
 import { qs } from '@/lib/api';
 import { RESOURCE_TYPES } from '@/lib/format';
 import { ButtonLink, EmptyState, ErrorState } from '@/components/ui';
-import { useSite } from '../context';
-import PageSeo from '../components/PageSeo';
 import { ResourceCard } from '../components/cards';
-import { CardGridSkeleton, PageHead, Pagination, Pill } from '../components/common';
+import { CardGridSkeleton, Pagination, Pill } from '../components/common';
 
-export default function Resources() {
-  const { pageHeaders } = useSite();
-  const head = pageHeaders.resources;
+/** Resource library module: type tabs, search and pagination. */
+export default function ResourceLibrary() {
   const [params, setParams] = useSearchParams();
   const f = { type: params.get('type') || '', q: params.get('q') || '', page: params.get('page') || '' };
   const [q, setQ] = useState(f.q);
@@ -31,11 +28,7 @@ export default function Resources() {
   const items = data?.items || [];
 
   return (
-    <div className="wrap">
-      <PageSeo title={head.overline || head.title} description="Guides, tutorials, product announcements, documentation and articles." />
-      <PageHead overline={head.overline} title={head.title} actions={<ButtonLink to="/case-studies" variant="secondary">Case studies →</ButtonLink>}>
-        {head.intro}
-      </PageHead>
+    <div>
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <div role="tablist" aria-label="Resource type" className="flex flex-wrap gap-2">
           <Pill role="tab" aria-selected={!f.type} active={!f.type} onClick={() => update({ type: '' })}>
@@ -47,7 +40,12 @@ export default function Resources() {
             </Pill>
           ))}
         </div>
-        <input type="search" className="input ml-auto max-w-xs rounded-full" placeholder="Search resources" aria-label="Search resources" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <input type="search" className="input min-w-0 flex-1 rounded-full sm:max-w-xs" placeholder="Search resources" aria-label="Search resources" value={q} onChange={(e) => setQ(e.target.value)} />
+          <ButtonLink to="/case-studies" variant="secondary" size="sm">
+            Case studies →
+          </ButtonLink>
+        </div>
       </div>
       {error && !data ? (
         <ErrorState error={error} onRetry={reload} />

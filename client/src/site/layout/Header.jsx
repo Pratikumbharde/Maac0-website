@@ -7,6 +7,7 @@ import SearchDialog from './SearchDialog';
 
 function Announcement() {
   const { settings } = useSite();
+  const { pathname } = useLocation();
   const a = settings.announcement;
   const key = `ann-dismissed:${a?.text || ''}`;
   const [hidden, setHidden] = useState(() => {
@@ -16,9 +17,10 @@ function Announcement() {
       return false;
     }
   });
-  if (!a?.enabled || !a.text || hidden) return null;
+  // Never shown inside the builder preview.
+  if (!a?.enabled || !a.text || hidden || pathname === '/__preview') return null;
   return (
-    <div className="relative bg-lime px-10 py-2 text-center text-[12px] text-on-lime">
+    <div className="site-announcement relative bg-announce-bg px-10 py-2 text-center text-[12px] text-announce-text">
       {a.url ? (
         <SmartLink to={a.url} className="font-semibold hover:underline">
           {a.text} ↗
@@ -181,7 +183,7 @@ export default function Header() {
   return (
     <>
       <Announcement />
-      <header ref={ref} className="site-header sticky top-0 z-40 w-full border-b border-white bg-white shadow-[0_5px_25px_#303c3010]">
+      <header ref={ref} className="site-header sticky top-0 z-40 w-full border-b border-white bg-header-bg text-header-text shadow-[0_5px_25px_#303c3010]">
         <div className="wrap flex items-center gap-4 py-3">
           <Link to="/" className="flex shrink-0 items-center" aria-label={`${siteName} home`}>
             <img src={settings.logo || '/logo.svg'} alt={siteName} className="site-logo h-auto w-[96px] md:w-[116px]" width="116" height="35" />
@@ -241,7 +243,7 @@ export default function Header() {
         </div>
 
         {openItem && hasPanel(openItem) && (
-          <div id="mega-panel" className="site-mega absolute inset-x-0 top-full border-b border-white bg-white shadow-[0_20px_60px_#20252220]">
+          <div id="mega-panel" className="site-mega absolute inset-x-0 top-full border-b border-white bg-header-bg text-header-text shadow-[0_20px_60px_#20252220]">
             <div className="wrap max-h-[72vh] overflow-auto py-6">
               {openItem.mega === 'products' ? (
                 <ProductsMega onNavigate={close} />
@@ -255,7 +257,7 @@ export default function Header() {
         )}
 
         {mobile && (
-          <nav id="mobile-nav" aria-label="Mobile" className="site-mega border-t border-line bg-white lg:hidden">
+          <nav id="mobile-nav" aria-label="Mobile" className="site-mega border-t border-line bg-header-bg text-header-text lg:hidden">
             <ul className="wrap max-h-[75vh] overflow-auto py-3">
               {header.map((item) => (
                 <li key={item.label} className="border-b border-line last:border-0">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { Button, LoadingBlock } from '@/components/ui';
@@ -8,6 +8,41 @@ import { Card, PageHeader } from '../ui';
 import { AdminError, Guard, useAuthAware } from '../guards';
 import { useAuth, useToast } from '../providers';
 import { useUnsavedWarning } from '../ResourceManager';
+import { PAGES_LIST, pageTree } from '../builder/PagesAdmin';
+
+/* ---------- URL input with a "Choose page" dropdown ---------- */
+const PagesCtx = createContext([]);
+
+function PageUrlInput({ value, onChange, disabled, id, label = 'URL' }) {
+  const pages = useContext(PagesCtx);
+  const match = pages.find(({ page }) => page.path === value);
+  return (
+    <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+      <input id={id} className="input" inputMode="url" aria-label={label} placeholder="https://… or /path" value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+      <select className="input sm:max-w-[220px]" aria-label={`Choose page for ${label}`} value={match ? match.page.path : ''} disabled={disabled || !pages.length} onChange={(e) => e.target.value && onChange(e.target.value)}>
+        <option value="">{pages.length ? 'Choose page…' : 'Loading pages…'}</option>
+        {pages.map(({ page, depth }) => (
+          <option key={page._id} value={page.path}>
+            {'\u00a0\u00a0'.repeat(depth)}
+            {page.title} — {page.path}
+            {page.status !== 'published' ? ' (hidden)' : ''}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+const urlField = (name = 'url', label = 'URL') => ({ name, label, type: 'custom', full: true, render: (p) => <PageUrlInput {...p} label={label} /> });
+
+function LinkWithPage({ value, onChange, disabled, label }) {
+  const v = value || {};
+  return (
+    <div className="grid gap-2">
+      <input className="input" aria-label={`${label} label`} placeholder="Button label" value={v.label ?? ''} disabled={disabled} onChange={(e) => onChange({ ...v, label: e.target.value })} />
+      <PageUrlInput value={v.url} disabled={disabled} label={`${label} URL`} onChange={(url) => onChange({ ...v, url })} />
+    </div>
+  );
+}
 
 const HEADER_FIELDS = [
   {
@@ -21,7 +56,7 @@ const HEADER_FIELDS = [
     defaultItem: () => ({ label: '', url: '', mega: 'none', children: [] }),
     itemFields: [
       { name: 'label', label: 'Label', type: 'text' },
-      { name: 'url', label: 'URL', type: 'url' },
+      urlField(),
       {
         name: 'mega',
         label: 'Mega menu',
@@ -40,14 +75,14 @@ const HEADER_FIELDS = [
         itemLabel: (it) => it.label,
         defaultItem: { label: '', url: '', description: '' },
         itemFields: [
-          { name: 'label', label: 'Label', type: 'text' },
-          { name: 'url', label: 'URL', type: 'url' },
+          { name: 'label', label: 'Label', type: 'text', full: true },
+          urlField(),
           { name: 'description', label: 'Short description', type: 'text', full: true },
         ],
       },
     ],
   },
-  { name: 'headerCta', label: 'Header call-to-action button', type: 'link' },
+  { name: 'headerCta', label: 'Header call-to-action button', type: 'custom', full: true, render: (p) => <LinkWithPage {...p} label="Header call-to-action" /> },
 ];
 
 const FOOTER_FIELDS = [
@@ -69,8 +104,8 @@ const FOOTER_FIELDS = [
         itemLabel: (it) => it.label,
         defaultItem: { label: '', url: '' },
         itemFields: [
-          { name: 'label', label: 'Label', type: 'text' },
-          { name: 'url', label: 'URL', type: 'url' },
+          { name: 'label', label: 'Label', type: 'text', full: true },
+          urlField(),
         ],
       },
     ],
@@ -93,6 +128,8 @@ function NavigationEditor() {
   const toast = useToast();
   const onAuthErr = useAuthAware();
   const { data, error, reload } = useApi('/admin/navigation');
+  const pagesList = useApi(can('pages:read') ? PAGES_LIST : null);
+  const pageOptions = pageTree(pagesList.data?.items || []);
   const [form, setForm] = useState(null);
   const [saved, setSaved] = useState(null);
   const [errors, setErrors] = useState({});
@@ -143,6 +180,7 @@ function NavigationEditor() {
       ) : !form ? (
         <LoadingBlock />
       ) : (
+        <PagesCtx.Provider value={pageOptions}>
         <div className="grid gap-5">
           {Object.keys(errors).length > 0 && (
             <ul role="alert" className="rounded-2xl border border-[#f3c4bf] bg-[#fff4f2] p-4 text-sm text-[#7a1c12]">
@@ -167,6 +205,7 @@ function NavigationEditor() {
             </div>
           )}
         </div>
+        </PagesCtx.Provider>
       )}
     </>
   );

@@ -2,21 +2,16 @@ import { Link } from 'react-router';
 import { useApi } from '@/lib/hooks';
 import { ButtonLink, ErrorState } from '@/components/ui';
 import { useSite } from '../context';
-import PageSeo from '../components/PageSeo';
-import { CardGridSkeleton, LogoTile, PageHead, Section } from '../components/common';
-import { CtaBand, PlanCard } from '../sections/Sections';
+import { CardGridSkeleton, LogoTile, Section } from '../components/common';
+import { CtaBand, PlanCard } from '../sections/blocks';
 
-export default function Pricing() {
-  const { pageHeaders, t } = useSite();
-  const head = pageHeaders.pricing;
+/** Pricing table module: published plans grouped by product. */
+export default function PricingTable() {
+  const { t } = useSite();
   const { data, error, loading, reload } = useApi('/public/pricing');
   const groups = (data?.groups || []).filter((g) => g.plans?.length);
   return (
-    <div className="wrap">
-      <PageSeo title={head.overline || head.title} description="Plans and pricing for each product." />
-      <PageHead overline={head.overline} title={head.title}>
-        {head.intro}
-      </PageHead>
+    <div>
       {groups.length > 1 && (
         <nav aria-label="Jump to product" className="mb-4 flex flex-wrap gap-2">
           {groups.map((g) => (

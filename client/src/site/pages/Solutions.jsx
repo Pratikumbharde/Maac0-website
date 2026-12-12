@@ -1,22 +1,15 @@
 import { Link } from 'react-router';
 import { useApi } from '@/lib/hooks';
 import { EmptyState, ErrorState } from '@/components/ui';
-import { useSite } from '../context';
-import PageSeo from '../components/PageSeo';
-import { Arrow, CardGridSkeleton, PageHead, Reveal } from '../components/common';
-import { CtaBand } from '../sections/Sections';
+import { Arrow, CardGridSkeleton, Reveal } from '../components/common';
+import { CtaBand } from '../sections/blocks';
 
-export default function Solutions() {
-  const { pageHeaders } = useSite();
-  const head = pageHeaders.solutions;
+/** Solution list module: every published industry solution. */
+export default function SolutionList() {
   const { data, error, loading, reload } = useApi('/public/solutions');
   const items = data?.items || [];
   return (
-    <div className="wrap">
-      <PageSeo title={head.overline || head.title} description="Software solutions for the challenges of your industry." />
-      <PageHead overline={head.overline} title={head.title}>
-        {head.intro}
-      </PageHead>
+    <div>
       {error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : loading && !data ? (
@@ -34,7 +27,7 @@ export default function Solutions() {
                 <h2 className="mb-1 mt-4 text-[22px] font-semibold tracking-[-0.02em]">{s.name}</h2>
                 {s.summary && <p className="text-[14px] text-muted">{s.summary}</p>}
                 <span className="mt-auto flex items-center gap-2 pt-5 text-[13px]">
-                  {s.products?.length ? `${s.products.length} relevant product${s.products.length === 1 ? '' : 's'}` : 'Explore solution'}
+                  {s.productCount ? `${s.productCount} relevant product${s.productCount === 1 ? '' : 's'}` : 'Explore solution'}
                   <span className="ml-auto">
                     <Arrow />
                   </span>

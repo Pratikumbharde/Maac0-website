@@ -5,16 +5,15 @@ import { qs } from '@/lib/api';
 import { MATURITY } from '@/lib/format';
 import { EmptyState, ErrorState, Button } from '@/components/ui';
 import { useSite } from '../context';
-import PageSeo from '../components/PageSeo';
 import ProductCard from '../components/ProductCard';
-import { PageHead, Pagination, CardGridSkeleton, Pill, SectionHead } from '../components/common';
+import { Pagination, CardGridSkeleton, Pill, SectionHead } from '../components/common';
 
 const PUBLIC_MATURITY = ['live', 'beta', 'coming_soon'];
 const LIMIT = 12;
 
-export default function Products() {
-  const { categories: bootCats, solutions: bootSols, pageHeaders, t } = useSite();
-  const head = pageHeaders.products;
+/** Product directory module: search, filters, grouped/paginated grid. The page's hero section is its header. */
+export default function ProductDirectory() {
+  const { categories: bootCats, solutions: bootSols, t } = useSite();
   const [params, setParams] = useSearchParams();
   const get = (k) => params.get(k) || '';
   const [q, setQ] = useState(get('q'));
@@ -60,16 +59,10 @@ export default function Products() {
     : null;
 
   return (
-    <div className="wrap">
-      <PageSeo title={head.overline || head.title} description="Browse every product in the ecosystem by category, industry and availability." />
-      <PageHead overline={head.overline} title={head.title}>
-        {head.intro}
-        {data && (
-          <span className="mt-1 block text-[15px]">
-            {`${data.total} product${data.total === 1 ? '' : 's'} across ${facetCats.length} categor${facetCats.length === 1 ? 'y' : 'ies'}.`}
-          </span>
-        )}
-      </PageHead>
+    <div>
+      <p className="mb-4 min-h-[1.5em] text-[15px] text-muted">
+        {data && !active ? `${data.total} product${data.total === 1 ? '' : 's'} across ${facetCats.length} categor${facetCats.length === 1 ? 'y' : 'ies'}.` : ''}
+      </p>
 
       <div role="search" className="card mb-6 grid gap-3 p-4 md:grid-cols-[1.5fr_1fr_1fr_1fr_1fr] md:items-end">
         <label className="label">

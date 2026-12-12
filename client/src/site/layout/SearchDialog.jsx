@@ -57,7 +57,7 @@ export default function SearchDialog({ open, onClose }) {
       </div>
       <div className="max-h-[60vh] overflow-auto p-3" aria-live="polite">
         {dq.length < 2 && <p className="p-3 text-[14px] text-[#647069]">Type at least two characters to search.</p>}
-        {error && <p className="p-3 text-[14px] text-[#b42318]">Search is unavailable right now. Please try again.</p>}
+        {error && <p className="p-3 text-[14px] text-danger">Search is unavailable right now. Please try again.</p>}
         {data && dq.length >= 2 && !loading && total === 0 && <p className="p-3 text-[14px] text-[#647069]">{t('noResults')}</p>}
         {data &&
           dq.length >= 2 &&

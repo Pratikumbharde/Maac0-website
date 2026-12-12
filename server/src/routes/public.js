@@ -21,7 +21,7 @@ const rx = (q) => new RegExp(escapeRegex(String(q).slice(0, 100)), 'i');
 
 /** Short client cache for public GETs; previews are never cached. */
 r.use((req, res, next) => {
-  if (req.method === 'GET') res.set('Cache-Control', req.query.preview ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300');
+  if (req.method === 'GET') res.set('Cache-Control', req.query.preview ? 'no-store' : 'no-cache' /* always revalidate (ETag → 304) so admin edits show immediately */);
   next();
 });
 
@@ -96,6 +96,9 @@ r.get('/products', async (req, res) => {
   if (req.query.industry) filter.industries = ind?._id || new mongoose.Types.ObjectId();
   if (['live', 'beta', 'coming_soon'].includes(req.query.maturity)) filter.maturity = req.query.maturity;
   if (req.query.featured === 'true') filter.featured = true;
+  // Website builder product grids: hand-picked products or a category chosen by id.
+  if (req.query.ids) filter._id = { $in: String(req.query.ids).split(',').filter((x) => mongoose.isValidObjectId(x)).slice(0, 48) };
+  if (req.query.categoryId && mongoose.isValidObjectId(String(req.query.categoryId))) filter.category = String(req.query.categoryId);
   if (req.query.q) {
     const q = rx(req.query.q);
     filter.$or = [{ name: q }, { tagline: q }, { tags: q }, { description: q }];
@@ -160,7 +163,7 @@ r.get('/categories/:slug', async (req, res) => {
   const category = await M.Category.findOne({ slug: req.params.slug }).lean();
   if (!category) throw new HttpError(404, 'Category not found');
   const products = await M.Product.find({ ...LISTED_PRODUCT, category: category._id }).sort({ featured: -1, order: 1, name: 1 }).select(CARD).populate(catPop).lean();
-  res.json({ category, products: await withDemoFlags(products) });
+  res.json({ category, products: await withDemoFlags(products), sections: await loadSections('Category', category._id) });
 });
 
 // ---------- solutions ----------
@@ -300,6 +303,20 @@ r.get('/case-studies/:slug', async (req, res) => {
 });
 
 // ---------- CMS pages ----------
+/** Any builder page by its web address, e.g. ?path=/about/team. Also returns its published sub-pages. */
+r.get('/page', async (req, res) => {
+  const path = '/' + String(req.query.path || '/').trim().toLowerCase().replace(/^\/+|\/+$/g, '').slice(0, 200);
+  const preview = canPreview(req, 'pages');
+  const page = await M.Page.findOne({ path, ...(preview ? {} : PUBLISHED) }).lean();
+  if (!page) throw new HttpError(404, 'Page not found');
+  const [sections, children, parent] = await Promise.all([
+    loadSections('Page', page._id, { preview }),
+    M.Page.find({ parent: page.path === '/' ? '__none__' : page.path, ...PUBLISHED }).sort({ order: 1, title: 1 }).select('title navLabel path summary image').lean(),
+    page.parent ? M.Page.findOne({ path: page.parent, ...PUBLISHED }).select('title navLabel path').lean() : null,
+  ]);
+  res.json({ page, sections, children, parent });
+});
+
 r.get('/pages/:slug', async (req, res) => {
   const preview = canPreview(req, 'pages');
   const page = await M.Page.findOne({ slug: req.params.slug, ...(preview ? {} : PUBLISHED) }).lean();

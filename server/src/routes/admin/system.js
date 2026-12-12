@@ -4,7 +4,7 @@ import { requirePermission } from '../../middleware/auth.js';
 import { audit } from '../../lib/audit.js';
 import { parseListQuery } from '../../lib/crud.js';
 import { settingsSchema, navigationSchema } from '../../validators/schemas.js';
-import { HOME_SECTIONS, PAGE_HEADERS, LABELS, THEME } from '../../lib/siteDefaults.js';
+import { HOME_SECTIONS, PAGE_HEADERS, LABELS, THEME, THEME_FIELDS } from '../../lib/siteDefaults.js';
 import { getSettings, getNavigation } from '../../lib/site.js';
 
 const r = Router();
@@ -56,7 +56,7 @@ r.get('/options', async (req, res) => {
 
 // ---- settings ----
 r.get('/settings', requirePermission('settings:read'), async (req, res) => res.json(await getSettings()));
-r.get('/settings/defaults', requirePermission('settings:read'), (req, res) => res.json({ homeSections: HOME_SECTIONS, pageHeaders: PAGE_HEADERS, labels: LABELS, theme: THEME }));
+r.get('/settings/defaults', requirePermission('settings:read'), (req, res) => res.json({ homeSections: HOME_SECTIONS, pageHeaders: PAGE_HEADERS, labels: LABELS, theme: THEME, themeFields: THEME_FIELDS }));
 r.put('/settings', requirePermission('settings:write'), async (req, res) => {
   const data = settingsSchema.parse(req.body);
   const doc = await M.SiteSettings.findOneAndUpdate({ key: 'site' }, { $set: data }, { new: true, upsert: true });

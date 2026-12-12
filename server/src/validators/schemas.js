@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import mongoose from 'mongoose';
-import { MATURITY, SECTION_TYPES } from '../models/catalog.js';
+import { MATURITY, SECTION_TYPES, SECTION_OWNERS, MODULES } from '../models/catalog.js';
 import { RESOURCE_TYPES } from '../models/content.js';
 import { LEAD_TYPES, LEAD_STATUSES } from '../models/ops.js';
+import { COLOR_KEYS } from '../lib/siteDefaults.js';
 
 // ---------- primitives ----------
 const str = (max = 500) => z.string().trim().max(max);
@@ -37,6 +38,7 @@ export const categorySchema = z.object({
   slug: slug.optional(),
   description: text(2000).optional(),
   icon: str(16).optional(),
+  image: url.optional(),
   order: z.number().int().optional(),
   seo: seo.optional(),
 });
@@ -162,11 +164,24 @@ export const caseStudySchema = z.object({
   seo: seo.optional(),
 });
 
+/** Web address: "/", or "/segment[/segment…]" with lowercase letters, numbers and hyphens. */
+export const pagePath = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(200)
+  .transform((p) => '/' + p.replace(/^\/+|\/+$/g, ''))
+  .refine((p) => p === '/' || /^(\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/.test(p), 'Use lowercase letters, numbers and hyphens, separated by /')
+  .refine((p) => !/^\/(admin|api|uploads|assets|images|__preview)(\/|$)/.test(p), 'This address is reserved');
 export const pageSchema = z.object({
   title: str(200).min(1),
   slug: slug.optional(),
+  path: pagePath.optional(),
+  parent: z.union([pagePath, z.literal('')]).optional(),
+  navLabel: str(80).optional(),
   status: status.optional(),
   summary: text(1000).optional(),
+  image: url.optional(),
   body: text(100000).optional(),
   order: z.number().int().optional(),
   seo: seo.optional(),
@@ -188,12 +203,14 @@ export const blogPostSchema = z.object({
   seo: seo.optional(),
 });
 
-const navChild = z.object({ label: str(80), url, description: str(200).optional().default('') });
+const navLabel = str(80).min(1, 'Enter a label');
+const navUrl = url.refine((v) => v !== '', 'Enter an address');
+const navChild = z.object({ label: navLabel, url: navUrl, description: str(200).optional().default('') });
 export const navigationSchema = z.object({
   header: z
     .array(
       z.object({
-        label: str(80),
+        label: navLabel,
         url: url.optional().default(''),
         mega: z.enum(['none', 'products', 'solutions']).optional().default('none'),
         children: z.array(navChild).max(30).optional().default([]),
@@ -201,10 +218,13 @@ export const navigationSchema = z.object({
     )
     .max(12),
   headerCta: link.optional(),
-  footer: z.array(z.object({ title: str(80), links: z.array(z.object({ label: str(80), url })).max(30) })).max(8),
+  footer: z.array(z.object({ title: str(80), links: z.array(z.object({ label: navLabel, url: navUrl })).max(30) })).max(8),
 });
 
-const hex = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Use a 6-digit hex colour like #d7f969');
+const hex = z.string().trim().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Use a hex colour like #d7f969 (or #d7f96980 with transparency)');
+const fontStack = z.string().trim().max(200).regex(/^[\w\s'",.\-]*$/, 'Letters, spaces, quotes and commas only');
+/** Theme colours: only known keys, each a hex value. */
+const colorSet = z.partialRecord(z.enum(COLOR_KEYS), hex);
 
 export const settingsSchema = z
   .object({
@@ -240,9 +260,15 @@ export const settingsSchema = z
     labels: z.record(z.string().max(60), z.string().trim().max(300)),
     theme: z
       .object({
-        ink: hex, muted: hex, lime: hex, limeStrong: hex, onLime: hex, mint: hex, mintSoft: hex, moss: hex, forest: hex, teal: hex, deep: hex,
-        fontFamily: z.string().trim().max(200).regex(/^[\w\s'",.\-]*$/, 'Letters, spaces, quotes and commas only'),
+        light: colorSet,
+        dark: colorSet,
+        fontFamily: fontStack,
+        headingFont: z.union([fontStack, z.literal('')]),
+        fontSize: z.coerce.number().min(12).max(20),
+        headingWeight: z.coerce.number().int().min(300).max(900),
         radius: z.coerce.number().min(0).max(40),
+        buttonRadius: z.coerce.number().min(0).max(999),
+        shadow: z.enum(['none', 'soft', 'strong']),
         defaultMode: z.enum(['light', 'dark', 'system']),
       })
       .partial(),
@@ -308,8 +334,42 @@ export const leadNoteSchema = z.object({ body: text(5000).min(1) });
 // ---------- sections ----------
 const cta = link.optional();
 const items = (shape, max = 40) => z.array(z.object(shape)).max(max).optional().default([]);
+/** Appearance options every section supports. */
+const style = z
+  .object({
+    tone: z.enum(['default', 'muted', 'mint', 'dark', 'accent']).optional(),
+    align: z.enum(['left', 'center']).optional(),
+    spacing: z.enum(['compact', 'normal', 'spacious']).optional(),
+    anchor: z.string().trim().max(60).regex(/^[a-z0-9-]*$/, 'Lowercase letters, numbers and hyphens').optional(),
+  })
+  .partial()
+  .optional();
+const head = { eyebrow: str(120).optional(), heading: str(200).optional(), intro: text(1000).optional() };
+const gridOf = (extra = {}) => z.object({ ...head, limit: z.coerce.number().int().min(1).max(48).optional(), cta, ...extra });
+const builderSchemas = {
+  image: z.object({ heading: str(200).optional(), image: url.optional(), alt: str(300).optional(), caption: str(300).optional(), width: z.enum(['contained', 'wide', 'full']).optional(), link: url.optional() }),
+  banner: z.object({ eyebrow: str(120).optional(), heading: str(200).optional(), body: text(1000).optional(), image: url.optional(), imageAlt: str(300).optional(), overlay: z.enum(['dark', 'light', 'none']).optional(), height: z.enum(['medium', 'tall', 'full']).optional(), primaryCta: cta, secondaryCta: cta }),
+  cards: z.object({ ...head, columns: z.coerce.number().int().min(1).max(4).optional(), items: items({ image: url.optional(), imageAlt: str(300).optional(), icon: str(16).optional(), title: str(160), description: text(1000).optional(), link: cta }, 40) }),
+  table: z.object({ ...head, columns: z.array(str(120)).max(10).optional().default([]), rows: z.array(z.array(str(500)).max(10)).max(100).optional().default([]) }),
+  quote: z.object({ quote: text(1500).optional(), author: str(120).optional(), role: str(160).optional(), image: url.optional() }),
+  logos: z.object({ ...head, items: items({ image: url, alt: str(160).optional(), url: url.optional() }, 40) }),
+  leadForm: z.object({ ...head, enquiryType: str(40).optional(), product: optId.optional() }),
+  spacer: z.object({ size: z.enum(['small', 'medium', 'large']).optional(), divider: z.boolean().optional() }),
+  productGrid: gridOf({ source: z.enum(['featured', 'all', 'category', 'manual']).optional(), category: optId.optional(), products: z.array(id).max(48).optional().default([]) }),
+  productMarquee: z.object({ eyebrow: str(120).optional() }),
+  categoryGrid: gridOf(),
+  solutionGrid: gridOf(),
+  demoGrid: gridOf(),
+  integrationGrid: gridOf(),
+  caseStudyGrid: gridOf(),
+  resourceGrid: gridOf(),
+  testimonialGrid: gridOf(),
+  ecosystem: z.object({ eyebrow: str(120).optional(), heading: str(200).optional(), body: text(1000).optional(), cta }),
+  showcase: z.object({ ...head, product: optId.optional() }),
+  module: z.object({ module: z.enum(MODULES) }),
+};
 export const sectionDataSchemas = {
-  hero: z.object({ eyebrow: str(120).optional(), heading: str(200).optional(), subheading: text(1000).optional(), image: url.optional(), imageAlt: str(300).optional(), primaryCta: cta, secondaryCta: cta }),
+  hero: z.object({ variant: z.enum(['standard', 'home', 'simple']).optional(), eyebrow: str(120).optional(), heading: str(200).optional(), highlight: str(200).optional(), subheading: text(1000).optional(), image: url.optional(), imageAlt: str(300).optional(), primaryCta: cta, secondaryCta: cta }),
   richText: z.object({ heading: str(200).optional(), body: text(50000).optional() }),
   textImage: z.object({ eyebrow: str(120).optional(), heading: str(200).optional(), body: text(5000).optional(), image: url.optional(), imageAlt: str(300).optional(), imagePosition: z.enum(['left', 'right']).optional(), bullets: z.array(str(200)).max(20).optional(), cta }),
   featuresGrid: z.object({ heading: str(200).optional(), intro: text(1000).optional(), items: items({ icon: str(16).optional(), title: str(160), description: text(1000).optional() }) }),
@@ -325,11 +385,17 @@ export const sectionDataSchemas = {
   testimonials: z.object({ heading: str(200).optional() }),
   faq: z.object({ heading: str(200).optional(), items: items({ question: str(300), answer: text(5000) }, 50) }),
   cta: z.object({ heading: str(200).optional(), body: text(1000).optional(), primaryCta: cta, secondaryCta: cta }),
+  ...builderSchemas,
 };
+// Every section also accepts an optional eyebrow/intro and appearance options.
+for (const k of Object.keys(sectionDataSchemas)) {
+  const s = sectionDataSchemas[k];
+  sectionDataSchemas[k] = s.extend({ style, ...(s.shape.eyebrow ? {} : { eyebrow: str(120).optional() }), ...(s.shape.intro ? {} : { intro: text(1000).optional() }) });
+}
 
 export const sectionSchema = z
   .object({
-    ownerType: z.enum(['Product', 'Page', 'Solution']),
+    ownerType: z.enum(SECTION_OWNERS),
     owner: id,
     type: z.enum(SECTION_TYPES),
     name: str(120).optional(),

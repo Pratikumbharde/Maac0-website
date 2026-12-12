@@ -2,15 +2,12 @@ import { useSearchParams } from 'react-router';
 import { useApi } from '@/lib/hooks';
 import { qs } from '@/lib/api';
 import { Button, EmptyState, ErrorState } from '@/components/ui';
-import { useSite } from '../context';
-import PageSeo from '../components/PageSeo';
 import { DemoCard, DEMO_TYPE } from '../components/cards';
-import { CardGridSkeleton, PageHead, Pill } from '../components/common';
-import { CtaBand } from '../sections/Sections';
+import { CardGridSkeleton, Pill } from '../components/common';
+import { CtaBand } from '../sections/blocks';
 
-export default function Demos() {
-  const { pageHeaders } = useSite();
-  const head = pageHeaders.demos;
+/** Demo center module: type/product/category filters and demos grouped by product. */
+export default function DemoCenter() {
   const [params, setParams] = useSearchParams();
   const f = { product: params.get('product') || '', category: params.get('category') || '', type: params.get('type') || '' };
   const update = (patch) => {
@@ -32,11 +29,7 @@ export default function Demos() {
   }
 
   return (
-    <div className="wrap">
-      <PageSeo title={head.overline || head.title} description="Watch product videos, take guided walkthroughs and explore interactive demos with sample data." />
-      <PageHead overline={head.overline} title={head.title}>
-        {head.intro}
-      </PageHead>
+    <div>
 
       <div className="card mb-6 flex flex-wrap items-end gap-3 p-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Demo type">

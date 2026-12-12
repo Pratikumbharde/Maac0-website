@@ -20,20 +20,8 @@ const ROUTES = [
   { re: /^\/demo\/([^/]+)$/, Model: M.Demo, q: PUB, name: 'title', desc: 'summary', img: 'poster' },
   { re: /^\/resources\/([^/]+)$/, Model: M.BlogPost, q: PUB, name: 'title', desc: 'excerpt', img: 'coverImage', type: 'article' },
   { re: /^\/case-studies\/([^/]+)$/, Model: M.CaseStudy, q: { ...PUB, verified: true }, name: 'title', desc: 'summary', img: 'coverImage', type: 'article' },
-  { re: /^\/([^/]+)$/, Model: M.Page, q: PUB, name: 'title', desc: 'summary' },
 ];
 
-const STATIC = {
-  '/': null,
-  '/products': ['Products', 'Browse every product in the ecosystem by category, industry and status.'],
-  '/demos': ['Product demos', 'Watch product videos and explore guided, sample-data walkthroughs.'],
-  '/solutions': ['Industry solutions', 'Software solutions organised by industry and business need.'],
-  '/integrations': ['Integrations', 'Native, partner and API integrations across our products.'],
-  '/pricing': ['Pricing', 'Plans and pricing for our products.'],
-  '/resources': ['Resources', 'Guides, tutorials, announcements and documentation.'],
-  '/case-studies': ['Case studies', 'Verified customer stories.'],
-  '/contact': ['Contact us', 'Talk to sales, request a demo or contact support.'],
-};
 
 async function resolveMeta(urlPath, settings) {
   const site = settings.siteName || 'MAA0';
@@ -44,9 +32,18 @@ async function resolveMeta(urlPath, settings) {
     type: 'website',
     noindex: urlPath.startsWith('/admin'),
   };
-  if (urlPath in STATIC) {
-    const s = STATIC[urlPath];
-    return s ? { ...base, title: `${s[0]} | ${site}`, description: s[1] } : base;
+  // Website builder pages (home, directories and every custom page) are looked up by address.
+  const pagePath = urlPath === '/' ? '/' : urlPath.replace(/\/+$/, '').toLowerCase();
+  const page = await M.Page.findOne({ path: pagePath, ...PUB }).lean();
+  if (page) {
+    return {
+      title: page.system === 'home' ? page.seo?.title || base.title : `${page.seo?.title || page.title} | ${site}`,
+      description: page.seo?.description || page.summary || base.description,
+      image: page.seo?.ogImage || page.image || base.image,
+      canonical: page.seo?.canonical,
+      noindex: !!page.seo?.noindex,
+      type: 'website',
+    };
   }
   for (const r of ROUTES) {
     const m = r.re.exec(urlPath);
@@ -91,7 +88,8 @@ export function seoRouter() {
   });
 
   r.get('/sitemap.xml', async (req, res) => {
-    const urls = Object.keys(STATIC).map((p) => ({ loc: p, priority: p === '/' ? '1.0' : '0.8' }));
+    const pages = await M.Page.find({ ...PUB, 'seo.noindex': { $ne: true } }).select('path system updatedAt').lean();
+    const urls = pages.map((p) => ({ loc: p.path, lastmod: p.updatedAt, priority: p.path === '/' ? '1.0' : p.system ? '0.8' : '0.5' }));
     const add = async (Model, q, prefix, priority) => {
       const docs = await Model.find({ ...q, 'seo.noindex': { $ne: true } }).select('slug updatedAt').lean();
       docs.forEach((d) => urls.push({ loc: `${prefix}${d.slug}`, lastmod: d.updatedAt, priority }));
@@ -103,7 +101,6 @@ export function seoRouter() {
     await add(M.Demo, PUB, '/demo/', '0.7');
     await add(M.BlogPost, { ...PUB, externalUrl: { $in: [null, ''] } }, '/resources/', '0.6');
     await add(M.CaseStudy, { ...PUB, verified: true }, '/case-studies/', '0.6');
-    await add(M.Page, PUB, '/', '0.5');
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
       .map(
         (u) =>

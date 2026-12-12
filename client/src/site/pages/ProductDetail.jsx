@@ -14,7 +14,6 @@ import NotFound from './NotFound';
 
 export default function ProductDetail() {
   const { slug } = useParams();
-  const { t } = useSite();
   const [params] = useSearchParams();
   const preview = params.get('preview') === '1';
   const { data, error, loading, reload } = useApi(`/public/products/${encodeURIComponent(slug)}${preview ? '?preview=1' : ''}`, { keepPrevious: false });
@@ -27,13 +26,21 @@ export default function ProductDetail() {
         <ErrorState error={error} onRetry={reload} />
       </div>
     );
+  return <ProductView data={data} preview={preview} />;
+}
 
+/**
+ * Product page layout. `data` = the /public/products/:slug response; its `sections` may be a builder draft
+ * (the editor preview passes the draft with hidden sections included).
+ */
+export function ProductView({ data, preview }) {
+  const { t } = useSite();
   const { product: p, sections = [], plans = [], demos = [], testimonials = [], related = [] } = data;
   const enabled = sections.filter((s) => s.enabled !== false);
   const hasHero = enabled.some((s) => s.type === 'hero');
   // A leading hero section renders above the overview; everything else follows it.
-  const leadHero = enabled[0]?.type === 'hero' ? [enabled[0]] : [];
-  const rest = leadHero.length ? enabled.slice(1) : enabled;
+  const firstIdx = sections.findIndex((s) => s.enabled !== false);
+  const split = firstIdx >= 0 && sections[firstIdx].type === 'hero' ? firstIdx + 1 : 0;
   const hasPricingSection = enabled.some((s) => s.type === 'pricing');
   const faqs = enabled.filter((s) => s.type === 'faq').flatMap((s) => s.data?.items || []);
   const crumbs = [
@@ -66,7 +73,7 @@ export default function ProductDetail() {
         </div>
       )}
       <Breadcrumbs items={crumbs} />
-      {leadHero.length > 0 && <SectionRenderer sections={leadHero} ctx={ctx} />}
+      {split > 0 && <SectionRenderer sections={sections} to={split} ctx={ctx} />}
 
       {!hasHero && (
         <HeroSection
@@ -124,7 +131,7 @@ export default function ProductDetail() {
         </Section>
       )}
 
-      <SectionRenderer sections={rest} ctx={ctx} />
+      <SectionRenderer sections={sections} from={split} ctx={ctx} />
 
       {demos.length > 0 && !enabled.some((s) => s.type === 'interactiveDemo') && (
         <Section>
