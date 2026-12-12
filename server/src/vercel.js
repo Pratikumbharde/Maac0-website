@@ -6,10 +6,15 @@ import app from './app.js';
 import connectDB from './config/db.js';
 import { ensureBaseline } from './seed/bootstrap.js';
 
+// Requests only wait for the database connection. The baseline check (roles, built-in pages, first
+// Super Admin) runs in the background so a cold start doesn't make the first visitor wait for it;
+// everything it creates already exists on any site that has run once.
 let ready;
 const init = () =>
   (ready ??= connectDB()
-    .then(() => ensureBaseline())
+    .then(() => {
+      ensureBaseline().catch((err) => console.error('Baseline check failed:', err.message));
+    })
     .catch((err) => {
       ready = undefined; // retry on the next request
       throw err;

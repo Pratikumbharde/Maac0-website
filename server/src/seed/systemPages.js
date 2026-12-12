@@ -51,8 +51,10 @@ const strip = (o) => JSON.parse(JSON.stringify(o)); // drop undefined values
  */
 export async function ensureSystemPages() {
   let settings = null;
+  // Fast path (one query): on a normal start every built-in page already exists.
+  const have = new Set(await Page.distinct('system', { system: { $in: SYSTEM_PAGES.map((d) => d.key) } }));
   for (const def of SYSTEM_PAGES) {
-    if (await Page.exists({ system: def.key })) continue;
+    if (have.has(def.key)) continue;
     const taken = await Page.findOne({ path: def.path });
     if (taken) {
       // A page already uses this address: adopt it as the built-in page instead of creating a duplicate.

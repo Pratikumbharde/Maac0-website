@@ -10,10 +10,9 @@ import { ensureSystemPages } from './systemPages.js';
  * Credentials are never hardcoded.
  */
 export async function ensureBaseline({ quiet = env.isTest } = {}) {
-  for (const role of DEFAULT_ROLES) {
-    // Only insert missing roles — admins may have customised permissions since.
-    await Role.updateOne({ key: role.key }, { $setOnInsert: role }, { upsert: true });
-  }
+  // Only insert missing roles — admins may have customised permissions since. Run in parallel: on
+  // serverless hosting this runs at every cold start.
+  await Promise.all(DEFAULT_ROLES.map((role) => Role.updateOne({ key: role.key }, { $setOnInsert: role }, { upsert: true })));
   // Super Admin permissions are always full.
   await Role.updateOne({ key: 'super_admin' }, { $set: { permissions: ['*'] } });
   // Website builder: built-in pages (home, directories…) always exist.
